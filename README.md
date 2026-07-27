@@ -1,14 +1,14 @@
-# OUR XR OS
+# XROS
 
-**OUR XR OS** is a custom Debian-based Operating System built to boot directly into a dedicated XR (Extended Reality) environment.
+**XROS** is a custom Debian-based Operating System built to boot directly into a dedicated XR (Extended Reality) environment.
 
 ## 🚀 Overview
 
-OUR XR OS bypasses traditional desktop environments, booting through the Linux kernel and graphics stack straight into an integrated XR runtime (Monado / OpenXR) and custom spatial shell environment.
+XROS bypasses traditional desktop environments, booting through the Linux kernel and graphics stack straight into an integrated XR runtime (Monado / OpenXR) and custom spatial shell environment.
 
 ### Boot Architecture
 ```text
-POWER ON ➔ BOOTLOADER ➔ LINUX KERNEL ➔ CUSTOM DEBIAN OS ➔ SYSTEM SERVICES ➔ GRAPHICS STACK ➔ XR RUNTIME ➔ OUR XR ENVIRONMENT
+POWER ON ➔ BOOTLOADER ➔ LINUX KERNEL ➔ CUSTOM DEBIAN OS ➔ SYSTEM SERVICES ➔ GRAPHICS STACK ➔ XR RUNTIME ➔ XROS ENVIRONMENT
 ```
 
 ---
@@ -19,7 +19,7 @@ POWER ON ➔ BOOTLOADER ➔ LINUX KERNEL ➔ CUSTOM DEBIAN OS ➔ SYSTEM SERVICE
 * **Graphics Stack:** Embedded Mesa Vulkan drivers and `vulkan-tools`.
 * **XR Stack:** Monado XR runtime (`monado-cli`, `monado-service`) & OpenXR Loader (`libopenxr-loader1`).
 * **Hardware & Simulation Detection:** Built-in hardware probing utility (`check-xr-status.sh`) with automatic fallback to development/simulation mode when physical XR hardware is absent.
-* **Auto-Boot Environment:** Automated boot sequence launching an Openbox X11 session directly into `OUR XR ENVIRONMENT` shell.
+* **Auto-Boot Environment:** Automated boot sequence launching an Openbox X11 session directly into `XROS ENVIRONMENT` shell.
 
 ---
 
@@ -32,10 +32,11 @@ POWER ON ➔ BOOTLOADER ➔ LINUX KERNEL ➔ CUSTOM DEBIAN OS ➔ SYSTEM SERVICE
 ├── config/
 │   ├── includes.chroot/             # Filesystem overlays injected into the custom OS
 │   │   ├── etc/skel/                # Default user session startup scripts (.bash_profile, .xinitrc)
-│   │   ├── opt/xros/                # OUR XR ENVIRONMENT shell application (xr_environment.py)
+│   │   ├── opt/xros/                # XROS ENVIRONMENT shell application (xr_environment.py)
 │   │   └── usr/local/bin/           # Custom system scripts (check-xr-status.sh)
 │   └── package-lists/
 │       └── xros.list.chroot         # Core system & XR software package list
+├── docs/                            # Comprehensive project documentation
 ├── scripts/
 │   ├── setup_host.sh                # Install build dependencies on host machine
 │   ├── build_iso.sh                 # Build reproducible live ISO image
@@ -46,20 +47,39 @@ POWER ON ➔ BOOTLOADER ➔ LINUX KERNEL ➔ CUSTOM DEBIAN OS ➔ SYSTEM SERVICE
 
 ---
 
+## 📚 Documentation
+
+For detailed information, please refer to the `docs/` directory:
+- [Architecture](docs/architecture.md)
+- [Build Instructions](docs/build.md)
+- [Boot Flow](docs/boot-flow.md)
+- [XR Software Stack](docs/xr-stack.md)
+- [Testing Procedures](docs/testing.md)
+- [Milestone 1 Report](docs/milestone-1.md)
+- [Development Roadmap](docs/roadmap.md)
+
+---
+
 ## 💻 Quick Start
 
-### 1. Install Host Dependencies
+### 1. Prerequisites
+- A Debian Trixie (or compatible) host system
+- `sudo` privileges
+- Internet connection
+- At least 5GB of free disk space
+
+### 2. Install Host Dependencies
 ```bash
 ./scripts/setup_host.sh
 ```
 
-### 2. Build the ISO Image
+### 3. Build the ISO Image
 ```bash
 ./scripts/build_iso.sh
 ```
-*Outputs `live-image-amd64.hybrid.iso` upon completion.*
+*Outputs `live-image-amd64.hybrid.iso` upon completion (~1.1GB).*
 
-### 3. Test in QEMU Virtual Machine
+### 4. Test in QEMU Virtual Machine
 ```bash
 ./scripts/run_vm.sh
 ```
