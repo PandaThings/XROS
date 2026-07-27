@@ -1,0 +1,8 @@
+#!/bin/sh
+lb config noauto \
+    --distribution trixie \
+    --architecture amd64 \
+    --archive-areas "main contrib non-free non-free-firmware" \
+    --bootappend-live "boot=live components quiet splash" \
+    --iso-volume "OUR XR OS" \
+    "${@}"

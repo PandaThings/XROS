@@ -1,0 +1,25 @@
+# X11 Core and Openbox
+xserver-xorg
+xinit
+openbox
+xterm
+
+# XR Stack & Graphics
+mesa-vulkan-drivers
+vulkan-tools
+libvulkan1
+monado-cli
+monado-service
+libopenxr-loader1
+
+# UI Dependencies for python environment
+python3
+python3-tk
+
+# System utilities
+sudo
+nano
+curl
+less
+pciutils
+usbutils
