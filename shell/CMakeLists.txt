@@ -1,0 +1,139 @@
+cmake_minimum_required(VERSION 3.16)
+project(xros-shell CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# ─── Build type ──────────────────────────────────────────────────────────────
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
+message(STATUS "XROS Shell — Build type: ${CMAKE_BUILD_TYPE}")
+
+# ─── Find host packages ──────────────────────────────────────────────────────
+find_package(SDL2 REQUIRED)
+find_package(OpenXR REQUIRED)
+find_package(Freetype REQUIRED)
+find_package(glm REQUIRED)
+
+# ─── bgfx (via bgfx.cmake) ───────────────────────────────────────────────────
+set(BGFX_BUILD_TOOLS       ON  CACHE BOOL "" FORCE)
+set(BGFX_BUILD_EXAMPLES    OFF CACHE BOOL "" FORCE)
+set(BGFX_INSTALL           OFF CACHE BOOL "" FORCE)
+set(BGFX_CUSTOM_TARGETS    OFF CACHE BOOL "" FORCE)
+add_subdirectory(third_party/bgfx.cmake)
+
+# ─── RmlUi ───────────────────────────────────────────────────────────────────
+set(RMLUI_BACKEND_PROVIDER  Off CACHE STRING "" FORCE)
+set(RMLUI_SAMPLES_BACKEND   None CACHE STRING "" FORCE)
+set(BUILD_SAMPLES           OFF CACHE BOOL "" FORCE)
+add_subdirectory(third_party/RmlUi)
+
+# ─── Shader compilation ──────────────────────────────────────────────────────
+# Shaders are compiled by bgfx's shaderc tool into C headers at build time
+set(SHADER_INCLUDE_DIR "${CMAKE_BINARY_DIR}/generated/shaders")
+file(MAKE_DIRECTORY "${SHADER_INCLUDE_DIR}")
+
+# Macro: compile a single bgfx shader
+macro(xros_compile_shader TYPE SHADER_FILE)
+    get_filename_component(SHADER_NAME "${SHADER_FILE}" NAME_WE)
+    set(SPIRV_OUT  "${SHADER_INCLUDE_DIR}/${SHADER_NAME}.spirv.h")
+    set(GLSL_OUT   "${SHADER_INCLUDE_DIR}/${SHADER_NAME}.glsl.h")
+
+    add_custom_command(
+        OUTPUT "${SPIRV_OUT}"
+        COMMAND $<TARGET_FILE:shaderc>
+            -f "${CMAKE_CURRENT_SOURCE_DIR}/${SHADER_FILE}"
+            -o "${SPIRV_OUT}"
+            --type "${TYPE}"
+            --platform linux
+            --profile spirv
+            -i "${CMAKE_CURRENT_SOURCE_DIR}/third_party/bgfx.cmake/bgfx/src"
+            --bin2c "${SHADER_NAME}_spirv"
+            --varyingdef "${CMAKE_CURRENT_SOURCE_DIR}/shaders/varying.def.sc"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${SHADER_FILE}" shaderc
+        COMMENT "Compiling shader ${SHADER_NAME} (SPIR-V)"
+    )
+    add_custom_command(
+        OUTPUT "${GLSL_OUT}"
+        COMMAND $<TARGET_FILE:shaderc>
+            -f "${CMAKE_CURRENT_SOURCE_DIR}/${SHADER_FILE}"
+            -o "${GLSL_OUT}"
+            --type "${TYPE}"
+            --platform linux
+            --profile 440
+            -i "${CMAKE_CURRENT_SOURCE_DIR}/third_party/bgfx.cmake/bgfx/src"
+            --bin2c "${SHADER_NAME}_glsl"
+            --varyingdef "${CMAKE_CURRENT_SOURCE_DIR}/shaders/varying.def.sc"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${SHADER_FILE}" shaderc
+        COMMENT "Compiling shader ${SHADER_NAME} (GLSL)"
+    )
+    list(APPEND COMPILED_SHADERS "${SPIRV_OUT}" "${GLSL_OUT}")
+endmacro()
+
+xros_compile_shader(vertex  shaders/vs_basic.sc)
+xros_compile_shader(fragment shaders/fs_basic.sc)
+xros_compile_shader(vertex  shaders/vs_ui.sc)
+xros_compile_shader(fragment shaders/fs_ui.sc)
+
+add_custom_target(xros_shaders DEPENDS ${COMPILED_SHADERS})
+
+# ─── Source files ────────────────────────────────────────────────────────────
+set(XROS_SOURCES
+    src/main.cpp
+    src/xros_shell.cpp
+    src/render/render_manager.cpp
+    src/xr/xr_session.cpp
+    src/scene/scene_manager.cpp
+    src/scene/grid_floor.cpp
+    src/scene/spatial_panel.cpp
+    src/ui/ui_manager.cpp
+    src/ui/rmlui_render_interface.cpp
+    src/input/input_manager.cpp
+)
+
+# ─── Executable ──────────────────────────────────────────────────────────────
+add_executable(xros-shell ${XROS_SOURCES})
+add_dependencies(xros-shell xros_shaders)
+
+target_include_directories(xros-shell PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_BINARY_DIR}/generated"
+    "${CMAKE_BINARY_DIR}/generated/shaders"
+    "${FREETYPE_INCLUDE_DIRS}"
+)
+
+# SDL2: handle both config-style and legacy module-style
+if(TARGET SDL2::SDL2)
+    set(SDL2_TARGET SDL2::SDL2)
+else()
+    set(SDL2_TARGET ${SDL2_LIBRARIES})
+    target_include_directories(xros-shell PRIVATE ${SDL2_INCLUDE_DIRS})
+endif()
+
+target_link_libraries(xros-shell
+    bgfx
+    bx
+    bimg
+    RmlCore
+    OpenXR::openxr_loader
+    ${SDL2_TARGET}
+    ${FREETYPE_LIBRARIES}
+    glm::glm
+    pthread
+    dl
+)
+
+# ─── Compile flags ───────────────────────────────────────────────────────────
+target_compile_options(xros-shell PRIVATE
+    -Wall -Wextra -Wno-unused-parameter
+    $<$<CONFIG:Release>:-O2>
+    $<$<CONFIG:Debug>:-g -O0 -DXROS_DEBUG>
+)
+
+# ─── Install ─────────────────────────────────────────────────────────────────
+install(TARGETS xros-shell DESTINATION /opt/xros/shell)
+
+message(STATUS "XROS Shell configuration complete.")
+message(STATUS "  Run: cmake --build . --parallel to compile.")

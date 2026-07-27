@@ -1,0 +1,11 @@
+# Build artifacts
+build/
+bin/
+*.o
+*.a
+*.so
+*.spirv.h
+*.glsl.h
+
+# Generated shaders
+generated/

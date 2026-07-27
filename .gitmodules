@@ -1,0 +1,6 @@
+[submodule "shell/third_party/bgfx.cmake"]
+	path = shell/third_party/bgfx.cmake
+	url = https://github.com/bkaradzic/bgfx.cmake.git
+[submodule "shell/third_party/RmlUi"]
+	path = shell/third_party/RmlUi
+	url = https://github.com/mikke89/RmlUi.git

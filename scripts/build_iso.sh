@@ -29,11 +29,18 @@ echo "  Started:  $(date)"
 echo ""
 
 # Run live-build configuration
-echo "[1/2] Configuring live-build..."
+echo "[1/3] Configuring live-build..."
 lb config
 
+# Build XROS Shell
+echo "[2/3] Compiling XROS Shell natively..."
+$SCRIPT_DIR/build_shell.sh
+mkdir -p "$PROJECT_ROOT/config/includes.chroot/opt/xros/shell"
+cp "$PROJECT_ROOT/shell/build/xros-shell" "$PROJECT_ROOT/config/includes.chroot/opt/xros/shell/"
+chmod +x "$PROJECT_ROOT/config/includes.chroot/opt/xros/shell/xros-shell"
+
 # Build the ISO (requires root)
-echo "[2/2] Building ISO image (this may take several minutes)..."
+echo "[3/3] Building ISO image (this may take several minutes)..."
 sudo lb build
 
 echo ""
