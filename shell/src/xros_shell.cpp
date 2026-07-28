@@ -1,6 +1,7 @@
 #include "xros_shell.h"
 #include <iostream>
 #include <chrono>
+#include <ctime>
 #include <glm/gtc/matrix_transform.hpp>
 
 namespace xros {
@@ -116,6 +117,14 @@ void XROSShell::mainLoop() {
         
         // Feed status to UI
         m_ui.updateStatus(m_xr, m_render.stats());
+
+        // Push live clock to the top bar of the status panel
+        if (auto* panel = m_scene.statusPanel()) {
+            std::time_t t = std::time(nullptr);
+            char timeBuf[32];
+            std::strftime(timeBuf, sizeof(timeBuf), "%H:%M:%S", std::localtime(&t));
+            panel->setLines({ std::string(timeBuf) });
+        }
 
         // Render
         m_render.beginFrame();
