@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.16)
 project(xros-shell CXX)
 
-set(CMAKE_CXX_STANDARD 17)
+# C++20 is mandatory: bx/platform.h static_asserts on it, and bgfx.cmake already
+# compiles bx/bgfx/bimg as C++20 — so linking our target as C++17 was a mismatch.
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # ─── Build type ──────────────────────────────────────────────────────────────
@@ -29,6 +31,10 @@ set(RMLUI_BACKEND_PROVIDER  Off CACHE STRING "" FORCE)
 set(RMLUI_SAMPLES_BACKEND   None CACHE STRING "" FORCE)
 set(BUILD_SAMPLES           OFF CACHE BOOL "" FORCE)
 add_subdirectory(third_party/RmlUi)
+
+# Set RPATH so xros-shell finds RmlUi shared libraries in the same directory
+set(CMAKE_INSTALL_RPATH "$ORIGIN")
+set(CMAKE_BUILD_WITH_INSTALL_RPATH TRUE)
 
 # ─── Shader compilation ──────────────────────────────────────────────────────
 # Shaders are compiled by bgfx's shaderc tool into C headers at build time
@@ -128,6 +134,13 @@ target_link_libraries(xros-shell
 # ─── Compile flags ───────────────────────────────────────────────────────────
 target_compile_options(xros-shell PRIVATE
     -Wall -Wextra -Wno-unused-parameter
+    # -Wundef: an undefined macro in #if silently evaluates to 0. That is how the
+    # BX_PLATFORM_* platformData block once vanished and left bgfx with no window
+    # handle. Treat it as an error so a missing include cannot hide again.
+    -Werror=undef
+    # OpenXR structs are idiomatically initialised as {XR_TYPE_...}, which trips
+    # this warning for every remaining member.
+    -Wno-missing-field-initializers
     $<$<CONFIG:Release>:-O2>
     $<$<CONFIG:Debug>:-g -O0 -DXROS_DEBUG>
 )

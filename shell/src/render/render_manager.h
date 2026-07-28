@@ -64,6 +64,7 @@ public:
 private:
     uint32_t             m_width    = 1280;
     uint32_t             m_height   = 720;
+    SDL_Window*          m_window   = nullptr;
     bgfx::RendererType::Enum m_renderer = bgfx::RendererType::Noop;
     RenderStats          m_stats;
     uint32_t             m_frameCount = 0;

@@ -31,6 +31,7 @@ QEMU_ARGS=(
     -boot d
     -vga std
     -device virtio-rng-pci
+    -serial file:/tmp/qemu_serial.log
 )
 
 # Auto-detect KVM availability

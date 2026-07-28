@@ -54,6 +54,10 @@ bool XROSShell::initSDL() {
         return false;
     }
 
+    // No SDL_WINDOW_OPENGL and no SDL_GL_SetAttribute calls: bgfx creates its
+    // own context (GL or Vulkan) from the native window handle and picks the
+    // visual itself. Requesting a GL visual here would pin us to GL and can
+    // conflict with bgfx's context on its render thread.
     uint32_t flags = SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE;
     if (m_cfg.fullscreen) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
 

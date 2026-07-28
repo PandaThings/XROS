@@ -14,6 +14,16 @@ namespace xros {
 bool XRSession::init() {
     std::cout << "XRSession: Initializing OpenXR...\n";
 
+    // PIVOT: Bypass OpenXR initialization completely in software rendering mode 
+    // to avoid the Vulkan loader abort() bug with lavapipe.
+    if (std::getenv("LIBGL_ALWAYS_SOFTWARE") != nullptr) {
+        std::cout << "XRSession: Software rendering detected. Bypassing OpenXR hardware probe to prevent Vulkan loader crash.\n";
+        std::cout << "XRSession: Active mode: SIMULATION.\n";
+        m_mode = XRMode::Simulation;
+        m_initialised = true;
+        return true;
+    }
+
     // 1. Enumerate extensions (just for logging/validation)
     uint32_t extCount = 0;
     xrEnumerateInstanceExtensionProperties(nullptr, 0, &extCount, nullptr);

@@ -37,10 +37,14 @@ echo "[2/3] Compiling XROS Shell natively..."
 $SCRIPT_DIR/build_shell.sh
 mkdir -p "$PROJECT_ROOT/config/includes.chroot/opt/xros/shell"
 cp "$PROJECT_ROOT/shell/build/xros-shell" "$PROJECT_ROOT/config/includes.chroot/opt/xros/shell/"
+cp "$PROJECT_ROOT/shell/build/third_party/RmlUi/libRmlCore.so"* "$PROJECT_ROOT/config/includes.chroot/opt/xros/shell/" 2>/dev/null || true
+cp "$PROJECT_ROOT/shell/build/third_party/RmlUi/libRmlDebugger.so"* "$PROJECT_ROOT/config/includes.chroot/opt/xros/shell/" 2>/dev/null || true
 chmod +x "$PROJECT_ROOT/config/includes.chroot/opt/xros/shell/xros-shell"
 
 # Build the ISO (requires root)
 echo "[3/3] Building ISO image (this may take several minutes)..."
+# Full clean so ALL stages (chroot, binary) are rebuilt with latest changes
+sudo lb clean
 sudo lb build
 
 echo ""
