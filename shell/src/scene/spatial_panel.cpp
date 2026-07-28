@@ -84,9 +84,8 @@ void SpatialPanel::render(bgfx::ProgramHandle program, const glm::mat4& viewProj
     bgfx::dbgTextPrintf(3,  3, 0x08, "|                           |");
     bgfx::dbgTextPrintf(3,  4, 0x0b, "|    X  R  O  S             |");
     bgfx::dbgTextPrintf(3,  5, 0x08, "|    Spatial Shell  v0.2    |");
-    bgfx::dbgTextPrintf(3,  6, 0x08, "|    Milestone  2           |");
-    bgfx::dbgTextPrintf(3,  7, 0x08, "|                           |");
-    bgfx::dbgTextPrintf(3,  8, 0x08, "+---------------------------+");
+    bgfx::dbgTextPrintf(3,  6, 0x08, "|                           |");
+    bgfx::dbgTextPrintf(3,  7, 0x08, "+---------------------------+");
 
     // ── STATUS PANEL ─────────────────────────────────────────────────────
     bgfx::dbgTextPrintf(35, 2, 0x08, "+---------------------------+");
@@ -107,8 +106,8 @@ void SpatialPanel::render(bgfx::ProgramHandle program, const glm::mat4& viewProj
     bgfx::dbgTextPrintf(35, 16, 0x08, "+---------------------------+");
 
     // ── BOTTOM BAR ───────────────────────────────────────────────────────
-    bgfx::dbgTextPrintf(0, 18, 0x08, "%-80s", "");
-    bgfx::dbgTextPrintf(2, 18, 0x08, "XROS  |  Aquesa Technology  |  Press F1 for diagnostics");
+    bgfx::dbgTextPrintf(0, 17, 0x08, "%-80s", "");
+    bgfx::dbgTextPrintf(2, 17, 0x08, "XROS  |  Aquesa XROS  |  Press F1 for diagnostics");
 }
 
 void SpatialPanel::shutdown() {
