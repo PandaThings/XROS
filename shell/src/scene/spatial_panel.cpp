@@ -65,49 +65,10 @@ void SpatialPanel::render(bgfx::ProgramHandle program, const glm::mat4& viewProj
     bgfx::submit(0, program);
 
     // ─────────────────────────────────────────────────────────────────────
-    // XROS HOME UI  (bgfx debug-text; replaced by RmlUi in M3)
-    // Colours: 0x0f=white 0x0b=cyan 0x0e=yellow 0x08=dark-grey 0x0a=green
+    // Note: The old bgfx ASCII UI was removed from here.
+    // XROS Home UI is now handled by UIManager / RmlUi.
     // ─────────────────────────────────────────────────────────────────────
-    bgfx::dbgTextClear();
-
-    // ── TOP BAR ──────────────────────────────────────────────────────────
-    bgfx::dbgTextPrintf(0, 0, 0x08, "%-80s", ""); // fill row dark
-    bgfx::dbgTextPrintf(2, 0, 0x0b, "XROS");
-    bgfx::dbgTextPrintf(7, 0, 0x08, "|  Spatial OS  |");
-    for (const auto& line : m_lines) {   // clock / status injected externally
-        bgfx::dbgTextPrintf(60, 0, 0x0f, "%s", line.c_str());
-        break; // only first line goes to top bar
-    }
-
-    // ── LOGO BLOCK ───────────────────────────────────────────────────────
-    bgfx::dbgTextPrintf(3,  2, 0x08, "+---------------------------+");
-    bgfx::dbgTextPrintf(3,  3, 0x08, "|                           |");
-    bgfx::dbgTextPrintf(3,  4, 0x0b, "|    X  R  O  S             |");
-    bgfx::dbgTextPrintf(3,  5, 0x08, "|    Spatial Shell  v0.2    |");
-    bgfx::dbgTextPrintf(3,  6, 0x08, "|                           |");
-    bgfx::dbgTextPrintf(3,  7, 0x08, "+---------------------------+");
-
-    // ── STATUS PANEL ─────────────────────────────────────────────────────
-    bgfx::dbgTextPrintf(35, 2, 0x08, "+---------------------------+");
-    bgfx::dbgTextPrintf(35, 3, 0x0f, "|   STATUS                  |");
-    bgfx::dbgTextPrintf(35, 4, 0x08, "|---------------------------|");
-    bgfx::dbgTextPrintf(35, 5, 0x0a, "|  Shell    : RUNNING       |");
-    bgfx::dbgTextPrintf(35, 6, 0x0a, "|  Renderer : OpenGL        |");
-    bgfx::dbgTextPrintf(35, 7, 0x0e, "|  XR Mode  : SIMULATION    |");
-    bgfx::dbgTextPrintf(35, 8, 0x08, "+---------------------------+");
-
-    // ── SETTINGS PANEL ───────────────────────────────────────────────────
-    bgfx::dbgTextPrintf(35, 10, 0x08, "+---------------------------+");
-    bgfx::dbgTextPrintf(35, 11, 0x0f, "|   QUICK SETTINGS          |");
-    bgfx::dbgTextPrintf(35, 12, 0x08, "|---------------------------|");
-    bgfx::dbgTextPrintf(35, 13, 0x07, "|  [F1] Toggle Diagnostics  |");
-    bgfx::dbgTextPrintf(35, 14, 0x07, "|  [ESC] Exit Shell         |");
-    bgfx::dbgTextPrintf(35, 15, 0x08, "|                           |");
-    bgfx::dbgTextPrintf(35, 16, 0x08, "+---------------------------+");
-
-    // ── BOTTOM BAR ───────────────────────────────────────────────────────
-    bgfx::dbgTextPrintf(0, 17, 0x08, "%-80s", "");
-    bgfx::dbgTextPrintf(2, 17, 0x08, "XROS  |  Aquesa XROS  |  Press F1 for diagnostics");
+    // bgfx::dbgTextClear(); // Let UIManager or RenderManager handle this
 }
 
 void SpatialPanel::shutdown() {

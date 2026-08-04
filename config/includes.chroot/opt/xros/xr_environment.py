@@ -59,7 +59,7 @@ class XROSEnv(tk.Tk):
                      font=("Helvetica", 36, "bold"), fg="#ff3333", bg='#1a0000').pack(pady=15)
 
             tk.Label(self,
-                     text="The C++ shell failed to start. Crash log below (share a screenshot):",
+                     text="The C++ shell failed to start. See crash log below:",
                      font=("Helvetica", 14), fg="yellow", bg='#1a0000').pack(pady=5)
 
             # Big scrollable crash log
@@ -79,9 +79,6 @@ class XROSEnv(tk.Tk):
             log_box.insert(tk.END, crash_log)
             log_box.see(tk.END)  # scroll to end to show last error
 
-            tk.Label(self,
-                     text="[SCREENSHOT THIS SCREEN AND SHARE WITH ANTIGRAVITY]",
-                     font=("Helvetica", 12, "bold"), fg="white", bg='#1a0000').pack(pady=5)
 
             tk.Button(self, text="EXIT (ESC)", font=("Helvetica", 14),
                       command=self.destroy, bg="#440000", fg="white").pack(pady=10)

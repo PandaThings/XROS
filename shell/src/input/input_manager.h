@@ -2,32 +2,19 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // InputManager — Unified input abstraction
 // ─────────────────────────────────────────────────────────────────────────────
-// Sources:   SDL2 keyboard + mouse (dev/QEMU)
+// Sources:   HAL InputService (which wraps SDL2 or evdev)
 //            OpenXR controller actions (future: when HMD attached)
-// Actions are source-agnostic so the scene/UI never depend on SDL2 directly.
+// Actions are source-agnostic so the scene/UI never depend on OS APIs directly.
 // ─────────────────────────────────────────────────────────────────────────────
 
-#include <SDL2/SDL.h>
+#include "xros/hal/device_manager.hpp"
 #include <functional>
 #include <vector>
 
 namespace xros {
 
-enum class Action {
-    Quit,
-    ToggleDiagnostics,
-    NavigateUp,
-    NavigateDown,
-    NavigateLeft,
-    NavigateRight,
-    Select,
-    Back,
-};
-
-struct InputEvent {
-    Action action;
-    float  value = 1.0f; // analogue: 0..1; digital: 0 or 1
-};
+using Action = hal::InputAction;
+using InputEvent = hal::InputEvent;
 
 using InputCallback = std::function<void(const InputEvent&)>;
 

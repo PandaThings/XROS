@@ -1,5 +1,7 @@
 #include "rmlui_render_interface.h"
 #include <iostream>
+#include <cstring>
+#include <bx/math.h>
 
 namespace xros {
 
@@ -11,45 +13,63 @@ RmlUiRenderInterface::RmlUiRenderInterface(bgfx::ProgramHandle uiProgram, bgfx::
 }
 
 void RmlUiRenderInterface::UpdateProjection(uint32_t width, uint32_t height) {
-    // Top-left is (0,0), bottom-right is (width, height)
-    // Map to normalized device coordinates [-1, 1]
-    const float L = 0.0f;
-    const float R = (float)width;
-    const float T = 0.0f;
-    const float B = (float)height;
+    float view[16];
+    bx::mtxIdentity(view);
+    
+    float proj[16];
+    bx::mtxOrtho(proj, 0.0f, (float)width, (float)height, 0.0f, 0.0f, 1000.0f, 0.0f, bgfx::getCaps()->homogeneousDepth);
+    
+    bgfx::setViewTransform(m_viewId, view, proj);
+}
 
-    // Standard orthographic projection matrix for UI
-    m_projMatrix[0]  = 2.0f / (R - L);
-    m_projMatrix[1]  = 0.0f;
-    m_projMatrix[2]  = 0.0f;
-    m_projMatrix[3]  = 0.0f;
-    
-    m_projMatrix[4]  = 0.0f;
-    m_projMatrix[5]  = 2.0f / (T - B); // Y goes down
-    m_projMatrix[6]  = 0.0f;
-    m_projMatrix[7]  = 0.0f;
-    
-    m_projMatrix[8]  = 0.0f;
-    m_projMatrix[9]  = 0.0f;
-    m_projMatrix[10] = -1.0f;
-    m_projMatrix[11] = 0.0f;
-    
-    m_projMatrix[12] = -(R + L) / (R - L);
-    m_projMatrix[13] = -(T + B) / (T - B);
-    m_projMatrix[14] = 0.0f;
-    m_projMatrix[15] = 1.0f;
-    
-    bgfx::setViewTransform(m_viewId, nullptr, m_projMatrix);
+bgfx::VertexLayout RmlUiRenderInterface::s_vertexLayout;
+
+void RmlUiRenderInterface::initVertexLayout() {
+    s_vertexLayout.begin()
+        .add(bgfx::Attrib::Position,  2, bgfx::AttribType::Float)
+        .add(bgfx::Attrib::Color0,    4, bgfx::AttribType::Uint8, true)
+        .add(bgfx::Attrib::TexCoord0, 2, bgfx::AttribType::Float)
+        .end();
 }
 
 void RmlUiRenderInterface::RenderGeometry(Rml::Vertex* vertices, int num_vertices,
                                           int* indices, int num_indices,
                                           Rml::TextureHandle texture, const Rml::Vector2f& translation) 
 {
-    // In a complete implementation, this would use transient vertex/index buffers.
-    // For M2, we keep it simple since we use the bgfx debug text instead for the panel for now, 
-    // or we just omit full RmlUi rendering until M3.
-    // RmlUi requires this interface to be present to initialise.
+    if (bgfx::getAvailTransientVertexBuffer(num_vertices, s_vertexLayout) < (uint32_t)num_vertices ||
+        bgfx::getAvailTransientIndexBuffer(num_indices) < (uint32_t)num_indices) {
+        return;
+    }
+
+    bgfx::TransientVertexBuffer tvb;
+    bgfx::allocTransientVertexBuffer(&tvb, num_vertices, s_vertexLayout);
+    std::memcpy(tvb.data, vertices, num_vertices * sizeof(Rml::Vertex));
+
+    bgfx::TransientIndexBuffer tib;
+    bgfx::allocTransientIndexBuffer(&tib, num_indices, true); // true for 32-bit indices
+    std::memcpy(tib.data, indices, num_indices * sizeof(int));
+
+    // Translation matrix
+    float mtx[16];
+    bx::mtxTranslate(mtx, translation.x, translation.y, 0.0f);
+    bgfx::setTransform(mtx);
+
+    bgfx::setVertexBuffer(0, &tvb);
+    bgfx::setIndexBuffer(&tib);
+
+    uint64_t state = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_BLEND_ALPHA;
+
+    if (texture != 0) {
+        bgfx::setTexture(0, m_texUniform, bgfx::TextureHandle{(uint16_t)texture});
+        float useTex[4] = {1.0f, 0.0f, 0.0f, 0.0f};
+        bgfx::setUniform(m_useTexUniform, useTex);
+    } else {
+        float useTex[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        bgfx::setUniform(m_useTexUniform, useTex);
+    }
+
+    bgfx::setState(state);
+    bgfx::submit(m_viewId, m_uiProgram);
 }
 
 Rml::CompiledGeometryHandle RmlUiRenderInterface::CompileGeometry(Rml::Vertex* vertices, int num_vertices,
@@ -70,10 +90,14 @@ void RmlUiRenderInterface::ReleaseCompiledGeometry(Rml::CompiledGeometryHandle g
 
 void RmlUiRenderInterface::EnableScissorRegion(bool enable) 
 {
+    if (!enable) {
+        bgfx::setViewScissor(m_viewId, 0, 0, 0, 0); // reset
+    }
 }
 
 void RmlUiRenderInterface::SetScissorRegion(int x, int y, int width, int height) 
 {
+    bgfx::setViewScissor(m_viewId, x, y, width, height);
 }
 
 bool RmlUiRenderInterface::LoadTexture(Rml::TextureHandle& texture_handle, Rml::Vector2i& texture_dimensions,
@@ -85,11 +109,29 @@ bool RmlUiRenderInterface::LoadTexture(Rml::TextureHandle& texture_handle, Rml::
 bool RmlUiRenderInterface::GenerateTexture(Rml::TextureHandle& texture_handle, const Rml::byte* source,
                                            const Rml::Vector2i& source_dimensions) 
 {
-    return false;
+    const bgfx::Memory* mem = bgfx::copy(source, source_dimensions.x * source_dimensions.y * 4);
+    bgfx::TextureHandle handle = bgfx::createTexture2D(
+        (uint16_t)source_dimensions.x,
+        (uint16_t)source_dimensions.y,
+        false,
+        1,
+        bgfx::TextureFormat::RGBA8,
+        BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT,
+        mem
+    );
+    if (!bgfx::isValid(handle)) return false;
+    texture_handle = (Rml::TextureHandle)handle.idx;
+    return true;
 }
 
 void RmlUiRenderInterface::ReleaseTexture(Rml::TextureHandle texture_handle) 
 {
+    if (texture_handle != 0) {
+        bgfx::TextureHandle handle{(uint16_t)texture_handle};
+        if (bgfx::isValid(handle)) {
+            bgfx::destroy(handle);
+        }
+    }
 }
 
 void RmlUiRenderInterface::SetTransform(const Rml::Matrix4f* transform) 

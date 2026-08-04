@@ -8,7 +8,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 #include <bgfx/bgfx.h>
-#include <SDL2/SDL.h>
 #include <cstdint>
 #include <string>
 
@@ -26,9 +25,9 @@ public:
     RenderManager()  = default;
     ~RenderManager() = default;
 
-    // Initialise bgfx with the given SDL2 window.
+    // Initialise bgfx with the given native window handles.
     // Tries Vulkan first, falls back to OpenGL automatically.
-    bool init(SDL_Window* window, uint32_t width, uint32_t height);
+    bool init(void* nwh, void* ndt, uint32_t width, uint32_t height);
 
     // Call once per frame before any draw calls.
     void beginFrame();
@@ -64,7 +63,6 @@ public:
 private:
     uint32_t             m_width    = 1280;
     uint32_t             m_height   = 720;
-    SDL_Window*          m_window   = nullptr;
     bgfx::RendererType::Enum m_renderer = bgfx::RendererType::Noop;
     RenderStats          m_stats;
     uint32_t             m_frameCount = 0;

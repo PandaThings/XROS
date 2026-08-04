@@ -44,6 +44,8 @@ private:
     // RmlUi context (one per display surface)
     Rml::Context*        m_rmlContext = nullptr;
     Rml::ElementDocument*m_doc        = nullptr;
+    class RmlUiRenderInterface* m_renderInterface = nullptr;
+    class RmlUiSystemInterface* m_systemInterface = nullptr;
 };
 
 } // namespace xros

@@ -46,6 +46,9 @@ public:
     // Called once per frame to set up projection
     void UpdateProjection(uint32_t width, uint32_t height);
 
+    static void initVertexLayout();
+    static bgfx::VertexLayout s_vertexLayout;
+
 private:
     bgfx::ProgramHandle m_uiProgram;
     bgfx::ViewId        m_viewId;

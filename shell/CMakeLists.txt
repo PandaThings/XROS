@@ -85,6 +85,22 @@ xros_compile_shader(fragment shaders/fs_ui.sc)
 
 add_custom_target(xros_shaders DEPENDS ${COMPILED_SHADERS})
 
+# ─── HAL Library ─────────────────────────────────────────────────────────────
+file(GLOB_RECURSE HAL_SOURCES
+    "hal/src/*.cpp"
+    "hal/src/backend/mock/*.cpp"
+    "hal/src/backend/linux/*.cpp"
+)
+add_library(xros-hal STATIC ${HAL_SOURCES})
+target_include_directories(xros-hal PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/hal/include")
+# The linux backend uses SDL2 for input and time
+if(TARGET SDL2::SDL2)
+    target_link_libraries(xros-hal PRIVATE SDL2::SDL2)
+else()
+    target_link_libraries(xros-hal PRIVATE ${SDL2_LIBRARIES})
+    target_include_directories(xros-hal PRIVATE ${SDL2_INCLUDE_DIRS})
+endif()
+
 # ─── Source files ────────────────────────────────────────────────────────────
 set(XROS_SOURCES
     src/main.cpp
@@ -96,6 +112,7 @@ set(XROS_SOURCES
     src/scene/spatial_panel.cpp
     src/ui/ui_manager.cpp
     src/ui/rmlui_render_interface.cpp
+    src/ui/rmlui_system_interface.cpp
     src/input/input_manager.cpp
 )
 
@@ -119,6 +136,7 @@ else()
 endif()
 
 target_link_libraries(xros-shell
+    xros-hal
     bgfx
     bx
     bimg

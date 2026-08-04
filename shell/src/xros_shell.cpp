@@ -25,54 +25,36 @@ int XROSShell::run() {
 }
 
 bool XROSShell::initSubsystems() {
-    if (!initSDL()) return false;
+    // 1. Initialize HAL
+    if (!hal::DeviceManager::get().initialize()) {
+        std::cerr << "Failed to initialize HAL DeviceManager.\n";
+        return false;
+    }
 
-    // 1. Render Manager (bgfx)
-    if (!m_render.init(m_window, m_cfg.windowWidth, m_cfg.windowHeight)) {
+    auto* display = hal::DeviceManager::get().getDisplayService();
+    if (!display) {
+        std::cerr << "Failed to get DisplayService from HAL.\n";
+        return false;
+    }
+
+    // 2. Render Manager (bgfx)
+    if (!m_render.init(display->getNativeWindowHandle(), display->getNativeDisplayType(), m_cfg.windowWidth, m_cfg.windowHeight)) {
         std::cerr << "RenderManager failed to init.\n";
         return false;
     }
 
-    // 2. XR Session (OpenXR)
+    // 3. XR Session (OpenXR)
     m_xr.init(); // Soft fail -> goes into dev/simulation mode
 
-    // 3. Input Manager
+    // 4. Input Manager
     if (!m_input.init()) return false;
     m_input.addListener([this](const InputEvent& ev) { onInput(ev); });
 
-    // 4. Scene Manager
+    // 5. Scene Manager
     if (!m_scene.init(m_render)) return false;
 
-    // 5. UI Manager
+    // 6. UI Manager
     if (!m_ui.init(m_render)) return false;
-
-    return true;
-}
-
-bool XROSShell::initSDL() {
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) < 0) {
-        std::cerr << "SDL_Init failed: " << SDL_GetError() << "\n";
-        return false;
-    }
-
-    // No SDL_WINDOW_OPENGL and no SDL_GL_SetAttribute calls: bgfx creates its
-    // own context (GL or Vulkan) from the native window handle and picks the
-    // visual itself. Requesting a GL visual here would pin us to GL and can
-    // conflict with bgfx's context on its render thread.
-    uint32_t flags = SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE;
-    if (m_cfg.fullscreen) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
-
-    m_window = SDL_CreateWindow(
-        "XROS Shell",
-        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-        m_cfg.windowWidth, m_cfg.windowHeight,
-        flags
-    );
-
-    if (!m_window) {
-        std::cerr << "SDL_CreateWindow failed: " << SDL_GetError() << "\n";
-        return false;
-    }
 
     return true;
 }
@@ -99,13 +81,14 @@ void XROSShell::buildCamera(glm::mat4& view, glm::mat4& proj) const {
 }
 
 void XROSShell::mainLoop() {
-    auto lastTime = std::chrono::high_resolution_clock::now();
+    auto* timeService = hal::DeviceManager::get().getTimeService();
+    uint64_t lastTimeMs = timeService ? timeService->getMonotonicTimeMs() : 0;
 
     while (m_running && !m_shutdown) {
         // Time delta
-        auto now = std::chrono::high_resolution_clock::now();
-        float dt = std::chrono::duration<float>(now - lastTime).count();
-        lastTime = now;
+        uint64_t nowMs = timeService ? timeService->getMonotonicTimeMs() : 0;
+        float dt = (nowMs - lastTimeMs) / 1000.0f;
+        lastTimeMs = nowMs;
 
         // Poll Input
         if (!m_input.poll()) {
@@ -149,11 +132,8 @@ void XROSShell::shutdown() {
     m_xr.shutdown();
     m_render.shutdown();
     
-    if (m_window) {
-        SDL_DestroyWindow(m_window);
-        m_window = nullptr;
-    }
-    SDL_Quit();
+    hal::DeviceManager::get().shutdown();
+    
     m_shutdown = true;
 }
 

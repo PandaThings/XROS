@@ -1,0 +1,23 @@
+<rml>
+<head>
+    <title>XROS Home</title>
+    <link type="text/rcss" href="main.rcss"/>
+</head>
+<body class="window">
+    <div id="status-panel">
+        <div class="logo">Aquesa XROS</div>
+        <div class="status-item">
+            <span class="label">XR Mode:</span>
+            <span id="xr-status" class="value">Initializing...</span>
+        </div>
+        <div class="status-item">
+            <span class="label">FPS:</span>
+            <span id="fps-counter" class="value">0.0</span>
+        </div>
+        <div class="status-item">
+            <span class="label">Frame Time:</span>
+            <span id="frame-time" class="value">0.0 ms</span>
+        </div>
+    </div>
+</body>
+</rml>

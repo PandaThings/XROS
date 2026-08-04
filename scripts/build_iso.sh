@@ -41,6 +41,10 @@ cp "$PROJECT_ROOT/shell/build/third_party/RmlUi/libRmlCore.so"* "$PROJECT_ROOT/c
 cp "$PROJECT_ROOT/shell/build/third_party/RmlUi/libRmlDebugger.so"* "$PROJECT_ROOT/config/includes.chroot/opt/xros/shell/" 2>/dev/null || true
 chmod +x "$PROJECT_ROOT/config/includes.chroot/opt/xros/shell/xros-shell"
 
+# Copy assets
+mkdir -p "$PROJECT_ROOT/config/includes.chroot/opt/xros/assets"
+cp -r "$PROJECT_ROOT/shell/assets/"* "$PROJECT_ROOT/config/includes.chroot/opt/xros/assets/" 2>/dev/null || true
+
 # Build the ISO (requires root)
 echo "[3/3] Building ISO image (this may take several minutes)..."
 # Full clean so ALL stages (chroot, binary) are rebuilt with latest changes

@@ -9,7 +9,7 @@
 #include "ui/ui_manager.h"
 #include "input/input_manager.h"
 
-#include <SDL2/SDL.h>
+#include "xros/hal/device_manager.hpp"
 #include <cstdint>
 #include <string>
 
@@ -32,7 +32,6 @@ public:
     int run();
 
 private:
-    bool initSDL();
     bool initSubsystems();
     void mainLoop();
     void shutdown();
@@ -43,7 +42,6 @@ private:
     void buildCamera(glm::mat4& view, glm::mat4& proj) const;
 
     ShellConfig     m_cfg;
-    SDL_Window*     m_window    = nullptr;
     bool            m_running   = false;
     bool            m_shutdown  = false;
 

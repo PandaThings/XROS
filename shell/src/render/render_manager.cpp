@@ -4,63 +4,27 @@
 // would compile out the whole platformData block and leave bgfx without a
 // window handle. Keep this include.
 #include <bx/platform.h>
-#include <SDL2/SDL_syswm.h>
+#include "xros/hal/device_manager.hpp"
 #include <iostream>
 #include <string>
 #include <vector>
 
 namespace xros {
 
-bool RenderManager::init(SDL_Window* window, uint32_t width, uint32_t height) {
+bool RenderManager::init(void* nwh, void* ndt, uint32_t width, uint32_t height) {
     m_width  = width;
     m_height = height;
-    m_window = window; // Store window for swapping buffers
 
-    SDL_SysWMinfo wmi;
-    SDL_VERSION(&wmi.version);
-    if (!SDL_GetWindowWMInfo(window, &wmi)) {
-        std::cerr << "RenderManager: SDL_GetWindowWMInfo failed.\n";
-        return false;
-    }
-
-    std::cout << "RenderManager: SDL Window Subsystem: " << wmi.subsystem << "\n";
-
-    // bgfx creates and owns the GL/EGL (or Vulkan) context itself from the
-    // native window handle, on its own render thread. Do not create an SDL GL
-    // context here — two contexts on the same window is what broke this before.
     bgfx::Init init;
     init.resolution.width  = m_width;
     init.resolution.height = m_height;
     init.resolution.reset  = BGFX_RESET_VSYNC;
 #ifdef XROS_DEBUG
-    // Vulkan validation layers must actually be installed for this to succeed,
-    // so only ask for them in debug builds.
     init.debug = true;
 #endif
 
-#if BX_PLATFORM_LINUX || BX_PLATFORM_BSD
-    if (wmi.subsystem == SDL_SYSWM_WAYLAND) {
-        std::cout << "RenderManager: Configuring for Wayland\n";
-        init.platformData.ndt  = wmi.info.wl.display;
-        init.platformData.nwh  = wmi.info.wl.surface;
-        init.platformData.type = bgfx::NativeWindowHandleType::Wayland;
-    } else if (wmi.subsystem == SDL_SYSWM_X11) {
-        std::cout << "RenderManager: Configuring for X11\n";
-        init.platformData.ndt  = wmi.info.x11.display;
-        init.platformData.nwh  = (void*)(uintptr_t)wmi.info.x11.window;
-        init.platformData.type = bgfx::NativeWindowHandleType::Default;
-    } else {
-        std::cerr << "RenderManager: Unsupported SDL window subsystem: "
-                  << wmi.subsystem << "\n";
-        return false;
-    }
-#elif BX_PLATFORM_WINDOWS
-    init.platformData.nwh = wmi.info.win.window;
-#elif BX_PLATFORM_OSX
-    init.platformData.nwh = wmi.info.cocoa.window;
-#else
-#error "XROS: no platformData mapping for this platform (is bx/platform.h included?)"
-#endif
+    init.platformData.nwh = nwh;
+    init.platformData.ndt = ndt;
 
     if (!init.platformData.nwh) {
         std::cerr << "RenderManager: No native window handle — cannot init bgfx.\n";
@@ -71,7 +35,7 @@ bool RenderManager::init(SDL_Window* window, uint32_t width, uint32_t height) {
     // XROS_RENDERER=opengl|vulkan overrides, which is handy inside a VM where
     // the Vulkan driver may be present but unusable.
     std::vector<bgfx::RendererType::Enum> candidates;
-    if (const char* pref = SDL_getenv("XROS_RENDERER")) {
+    if (const char* pref = std::getenv("XROS_RENDERER")) {
         if (std::string(pref) == "opengl") candidates = {bgfx::RendererType::OpenGL};
         else if (std::string(pref) == "vulkan") candidates = {bgfx::RendererType::Vulkan};
     }
@@ -111,7 +75,7 @@ bool RenderManager::init(SDL_Window* window, uint32_t width, uint32_t height) {
     bgfx::setViewName(VIEW_UI, "XROS UI");
 
     m_initialised = true;
-    m_lastTime = SDL_GetPerformanceCounter();
+    m_lastTime = hal::DeviceManager::get().getTimeService()->getMonotonicTimeUs();
     return true;
 }
 
@@ -128,9 +92,8 @@ void RenderManager::beginFrame() {
     bgfx::touch(VIEW_3D); // Ensure the view is cleared even if no draw calls are made
     
     // Stats calculation
-    uint64_t now = SDL_GetPerformanceCounter();
-    uint64_t freq = SDL_GetPerformanceFrequency();
-    m_stats.frameMs = (float)(now - m_lastTime) * 1000.0f / (float)freq;
+    uint64_t now = hal::DeviceManager::get().getTimeService()->getMonotonicTimeUs();
+    m_stats.frameMs = (float)(now - m_lastTime) / 1000.0f;
     if (m_stats.frameMs > 0.0f) {
         m_stats.fps = 1000.0f / m_stats.frameMs;
     }

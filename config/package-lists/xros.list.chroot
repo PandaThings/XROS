@@ -19,6 +19,7 @@ libopenxr-loader1
 # XROS Shell runtime
 libsdl2-2.0-0
 libfreetype6
+fonts-dejavu
 
 # UI Dependencies for python environment
 python3

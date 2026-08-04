@@ -1,21 +1,77 @@
 #include "ui_manager.h"
 #include "scene/scene_manager.h"
 #include "scene/spatial_panel.h" // For M2 we pipe text here
+#include "rmlui_render_interface.h"
+#include "rmlui_system_interface.h"
 #include <iostream>
 #include <sstream>
+
+#include "vs_ui.spirv.h"
+#include "fs_ui.spirv.h"
+#include "vs_ui.glsl.h"
+#include "fs_ui.glsl.h"
 
 namespace xros {
 
 bool UIManager::init(RenderManager& rm) {
     m_rm = &rm;
-    // RmlUi init is bypassed for M2 (simulated via SpatialPanel text)
-    // We keep the architecture in place for M3 integration.
-    std::cout << "UIManager: Initialized (RmlUi stub for M2).\n";
+
+    m_uiProgram = m_rm->loadShaderPair(
+        vs_ui_spirv, sizeof(vs_ui_spirv),
+        fs_ui_spirv, sizeof(fs_ui_spirv),
+        vs_ui_glsl,  sizeof(vs_ui_glsl),
+        fs_ui_glsl,  sizeof(fs_ui_glsl),
+        "ui"
+    );
+
+    RmlUiRenderInterface::initVertexLayout();
+
+    m_renderInterface = new RmlUiRenderInterface(m_uiProgram, RenderManager::VIEW_UI);
+    m_systemInterface = new RmlUiSystemInterface();
+
+    Rml::SetRenderInterface(m_renderInterface);
+    Rml::SetSystemInterface(m_systemInterface);
+
+    if (!Rml::Initialise()) {
+        std::cerr << "UIManager: Failed to initialize RmlUi.\n";
+        return false;
+    }
+
+    m_rmlContext = Rml::CreateContext("main", Rml::Vector2i(rm.width(), rm.height()));
+    if (!m_rmlContext) {
+        std::cerr << "UIManager: Failed to create RmlUi context.\n";
+        return false;
+    }
+
+    // Load font from assets and register as fallback
+    Rml::LoadFontFace("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", true);
+    Rml::LoadFontFace("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", false);
+
+    // Load the main UI document from the assets directory
+    m_doc = m_rmlContext->LoadDocument("/opt/xros/assets/ui/main.rml");
+    if (m_doc) {
+        m_doc->Show();
+        std::cout << "UIManager: Loaded main.rml document.\n";
+    } else {
+        std::cerr << "UIManager: Warning — could not load main.rml (file may not exist yet).\n";
+    }
+
+    m_rmlInitialised = true;
+    std::cout << "UIManager: RmlUi Initialized.\n";
     return true;
 }
 
 void UIManager::shutdown() {
-    // Cleanup RmlUi when implemented
+    if (m_rmlInitialised) {
+        Rml::Shutdown();
+        delete m_renderInterface;
+        delete m_systemInterface;
+        m_rmlInitialised = false;
+    }
+    if (bgfx::isValid(m_uiProgram)) {
+        bgfx::destroy(m_uiProgram);
+        m_uiProgram = BGFX_INVALID_HANDLE;
+    }
 }
 
 void UIManager::toggleDiagnostics() {
@@ -25,12 +81,36 @@ void UIManager::toggleDiagnostics() {
 void UIManager::updateStatus(const XRSession& xr, const RenderStats& stats) {
     m_lastStats = stats;
     m_xrStatus = xr.statusString();
-    
-    // For M2, we feed lines directly to the scene panel's debug output
-    // In M3 this goes to RmlUi document elements
+
+    // Push live data into RmlUi document elements
+    if (m_rmlContext && m_doc) {
+        if (auto* el = m_doc->GetElementById("xr-status")) {
+            el->SetInnerRML(m_xrStatus.c_str());
+        }
+        if (auto* el = m_doc->GetElementById("fps-counter")) {
+            char buf[32];
+            std::snprintf(buf, sizeof(buf), "%.1f", stats.fps);
+            el->SetInnerRML(buf);
+        }
+        if (auto* el = m_doc->GetElementById("frame-time")) {
+            char buf[32];
+            std::snprintf(buf, sizeof(buf), "%.2f ms", stats.frameMs);
+            el->SetInnerRML(buf);
+        }
+    }
 }
 
 void UIManager::render(uint32_t width, uint32_t height) {
+    if (m_rmlInitialised && m_rmlContext) {
+        if (m_rmlContext->GetDimensions().x != width || m_rmlContext->GetDimensions().y != height) {
+            m_rmlContext->SetDimensions(Rml::Vector2i(width, height));
+        }
+        
+        m_renderInterface->UpdateProjection(width, height);
+        m_rmlContext->Update();
+        m_rmlContext->Render();
+    }
+
     if (m_showDiagnostics) {
         renderDebugOverlay(width, height, m_lastStats, m_xrStatus);
     }
@@ -40,16 +120,7 @@ void UIManager::renderDebugOverlay(uint32_t width, uint32_t height,
                                    const RenderStats& stats,
                                    const std::string& xrStatus) 
 {
-    bgfx::dbgTextPrintf(2, 2, 0x0f, "XROS DIAGNOSTICS");
-    bgfx::dbgTextPrintf(2, 4, 0x07, "FPS:        %.1f", stats.fps);
-    bgfx::dbgTextPrintf(2, 5, 0x07, "Frame Time: %.2f ms", stats.frameMs);
-    bgfx::dbgTextPrintf(2, 6, 0x07, "Draw Calls: %u", stats.drawCalls);
-    bgfx::dbgTextPrintf(2, 7, 0x07, "GPU Memory: %.1f MB", (float)stats.gpuMemory / (1024.0f * 1024.0f));
-    
-    uint8_t color = (xrStatus.find("HARDWARE") != std::string::npos) ? 0x0a : 0x0e;
-    bgfx::dbgTextPrintf(2, 9, color, "XR Mode: %s", xrStatus.c_str());
-    
-    bgfx::dbgTextPrintf(2, 11, 0x08, "Press F1 to hide.");
+    // Old bgfx ascii overlay removed; diagnostics are now in the RmlUi document
 }
 
 } // namespace xros

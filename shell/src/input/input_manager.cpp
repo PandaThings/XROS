@@ -4,7 +4,6 @@
 namespace xros {
 
 bool InputManager::init() {
-    // SDL Input is already initialized by the main shell (SDL_INIT_EVENTS)
     return true;
 }
 
@@ -13,38 +12,23 @@ void InputManager::shutdown() {
 }
 
 bool InputManager::poll() {
-    SDL_Event e;
-    while (SDL_PollEvent(&e)) {
-        if (e.type == SDL_QUIT) {
-            dispatch(Action::Quit);
-            return false; // Tell caller we are done
-        }
-        
-        if (e.type == SDL_KEYDOWN && !e.key.repeat) {
-            switch (e.key.keysym.sym) {
-                case SDLK_ESCAPE: dispatch(Action::Quit); return false;
-                case SDLK_F1:     dispatch(Action::ToggleDiagnostics, 1.0f); break;
-                
-                // Basic dev navigation mapping
-                case SDLK_UP:     dispatch(Action::NavigateUp, 1.0f); break;
-                case SDLK_DOWN:   dispatch(Action::NavigateDown, 1.0f); break;
-                case SDLK_LEFT:   dispatch(Action::NavigateLeft, 1.0f); break;
-                case SDLK_RIGHT:  dispatch(Action::NavigateRight, 1.0f); break;
-                case SDLK_RETURN: dispatch(Action::Select, 1.0f); break;
-                case SDLK_BACKSPACE: dispatch(Action::Back, 1.0f); break;
-            }
-        }
-        
-        if (e.type == SDL_KEYUP) {
-            // Can dispatch key-up events here if UI requires it (value = 0.0f)
-        }
-        
-        if (e.type == SDL_MOUSEMOTION) {
-            m_mouseX = e.motion.x;
-            m_mouseY = e.motion.y;
-            // Future: raycast mouse for dev-mode spatial picking
-        }
+    auto* inputService = hal::DeviceManager::get().getInputService();
+    if (!inputService) {
+        return true;
     }
+
+    hal::InputEvent e;
+    while (inputService->pollEvent(e)) {
+        if (e.action == hal::InputAction::Quit) {
+            dispatch(Action::Quit);
+            return false;
+        }
+        dispatch(e.action, e.value);
+    }
+    
+    m_mouseX = inputService->getMouseX();
+    m_mouseY = inputService->getMouseY();
+    
     return true;
 }
 
