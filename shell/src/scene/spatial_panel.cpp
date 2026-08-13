@@ -1,4 +1,5 @@
 #include "spatial_panel.h"
+#include "render/render_manager.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
@@ -62,7 +63,7 @@ void SpatialPanel::render(bgfx::ProgramHandle program, const glm::mat4& viewProj
                      BGFX_STATE_DEPTH_TEST_LESS |
                      BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_SRC_ALPHA, BGFX_STATE_BLEND_INV_SRC_ALPHA);
     bgfx::setState(state);
-    bgfx::submit(0, program);
+    bgfx::submit(RenderManager::VIEW_3D, program);
 
     // ─────────────────────────────────────────────────────────────────────
     // Note: The old bgfx ASCII UI was removed from here.

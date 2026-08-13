@@ -57,8 +57,9 @@ public:
     bool        isVulkan()const{ return m_renderer == bgfx::RendererType::Vulkan; }
 
     // bgfx view IDs used by the shell
-    static constexpr bgfx::ViewId VIEW_3D = 0;
-    static constexpr bgfx::ViewId VIEW_UI = 1;
+    // VIEW_BG (0) is owned by CameraBackground — renders first
+    static constexpr bgfx::ViewId VIEW_3D = 1;
+    static constexpr bgfx::ViewId VIEW_UI = 2;
 
 private:
     uint32_t             m_width    = 1280;

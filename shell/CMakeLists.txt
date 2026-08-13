@@ -82,6 +82,8 @@ xros_compile_shader(vertex  shaders/vs_basic.sc)
 xros_compile_shader(fragment shaders/fs_basic.sc)
 xros_compile_shader(vertex  shaders/vs_ui.sc)
 xros_compile_shader(fragment shaders/fs_ui.sc)
+xros_compile_shader(vertex  shaders/vs_cam.sc)
+xros_compile_shader(fragment shaders/fs_cam.sc)
 
 add_custom_target(xros_shaders DEPENDS ${COMPILED_SHADERS})
 
@@ -101,11 +103,17 @@ else()
     target_include_directories(xros-hal PRIVATE ${SDL2_INCLUDE_DIRS})
 endif()
 
+# ─── HAL Unit Tests ──────────────────────────────────────────────────────────
+add_executable(xros-hal-tests hal/tests/hal_tests.cpp)
+target_link_libraries(xros-hal-tests PRIVATE xros-hal)
+
+
 # ─── Source files ────────────────────────────────────────────────────────────
 set(XROS_SOURCES
     src/main.cpp
     src/xros_shell.cpp
     src/render/render_manager.cpp
+    src/render/camera_background.cpp
     src/xr/xr_session.cpp
     src/scene/scene_manager.cpp
     src/scene/grid_floor.cpp

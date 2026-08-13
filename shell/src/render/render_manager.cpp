@@ -63,15 +63,15 @@ bool RenderManager::init(void* nwh, void* ndt, uint32_t width, uint32_t height) 
     // Debug text configuration
     bgfx::setDebug(BGFX_DEBUG_TEXT);
     
-    // View 0: 3D Scene (clears color and depth)
-    bgfx::setViewClear(VIEW_3D, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x1a1a1aff, 1.0f, 0);
+    // VIEW_3D (1): 3D scene — does NOT clear color (camera BG layer owns that)
+    bgfx::setViewClear(VIEW_3D, BGFX_CLEAR_DEPTH, 0x00000000, 1.0f, 0);
     bgfx::setViewRect(VIEW_3D, 0, 0, bgfx::BackbufferRatio::Equal);
     bgfx::setViewName(VIEW_3D, "XROS 3D Scene");
 
-    // View 1: UI overlay (does not clear, overlays on top of 3D)
+    // VIEW_UI (2): UI overlay (no clear, draws on top)
     bgfx::setViewClear(VIEW_UI, BGFX_CLEAR_NONE);
     bgfx::setViewRect(VIEW_UI, 0, 0, bgfx::BackbufferRatio::Equal);
-    bgfx::setViewMode(VIEW_UI, bgfx::ViewMode::Sequential); // draw strictly in order
+    bgfx::setViewMode(VIEW_UI, bgfx::ViewMode::Sequential);
     bgfx::setViewName(VIEW_UI, "XROS UI");
 
     m_initialised = true;
@@ -89,7 +89,8 @@ void RenderManager::resize(uint32_t width, uint32_t height) {
 }
 
 void RenderManager::beginFrame() {
-    bgfx::touch(VIEW_3D); // Ensure the view is cleared even if no draw calls are made
+    bgfx::touch(0);       // Ensure Camera BG view 0 clears and renders
+    bgfx::touch(VIEW_3D); // Ensure 3D view 1 is touched
     
     // Stats calculation
     uint64_t now = hal::DeviceManager::get().getTimeService()->getMonotonicTimeUs();

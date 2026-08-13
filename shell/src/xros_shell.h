@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 #include "render/render_manager.h"
+#include "render/camera_background.h"
 #include "xr/xr_session.h"
 #include "scene/scene_manager.h"
 #include "ui/ui_manager.h"
@@ -45,11 +46,12 @@ private:
     bool            m_running   = false;
     bool            m_shutdown  = false;
 
-    RenderManager   m_render;
-    XRSession       m_xr;
-    SceneManager    m_scene;
-    UIManager       m_ui;
-    InputManager    m_input;
+    RenderManager     m_render;
+    CameraBackground  m_camera;   // USB passthrough (soft-fails if no device)
+    XRSession         m_xr;
+    SceneManager      m_scene;
+    UIManager         m_ui;
+    InputManager      m_input;
 };
 
 } // namespace xros

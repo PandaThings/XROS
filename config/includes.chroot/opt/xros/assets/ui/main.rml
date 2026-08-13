@@ -18,6 +18,14 @@
             <span class="label">Frame Time:</span>
             <span id="frame-time" class="value">0.0 ms</span>
         </div>
+        <div class="status-item">
+            <span class="label">Camera:</span>
+            <span id="cam-status" class="value">Detecting...</span>
+        </div>
+        <div class="status-item">
+            <span class="label">Cam Frames:</span>
+            <span id="cam-frames" class="value">0</span>
+        </div>
     </div>
 </body>
 </rml>

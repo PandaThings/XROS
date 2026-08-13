@@ -3,10 +3,10 @@
 
 int main(int argc, char** argv) {
     xros::ShellConfig cfg;
-    cfg.windowWidth  = 1280;
-    cfg.windowHeight = 720;
-    cfg.fullscreen   = false;
-    cfg.verbose      = true; // Enable for dev
+    cfg.windowWidth  = 1920;
+    cfg.windowHeight = 1080;
+    cfg.fullscreen   = true;
+    cfg.verbose      = true;
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];

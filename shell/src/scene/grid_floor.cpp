@@ -1,4 +1,5 @@
 #include "grid_floor.h"
+#include "render/render_manager.h"
 #include <vector>
 #include <glm/gtc/type_ptr.hpp>
 
@@ -62,7 +63,7 @@ void GridFloor::render(bgfx::ProgramHandle program, const glm::mat4& viewProj) {
                    BGFX_STATE_DEPTH_TEST_LESS | BGFX_STATE_PT_LINES);
     
     // Pass ViewProj matrix via bgfx matrix stack (u_modelViewProj)
-    bgfx::submit(0, program); // 0 is VIEW_3D
+    bgfx::submit(RenderManager::VIEW_3D, program);
 }
 
 void GridFloor::shutdown() {

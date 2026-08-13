@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 #include "render/render_manager.h"
+#include "render/camera_background.h"
 #include "xr/xr_session.h"
 #include <bgfx/bgfx.h>
 #include <RmlUi/Core.h>
@@ -19,8 +20,8 @@ public:
     bool init(RenderManager& rm);
     void shutdown();
 
-    // Build status lines from XR session and render stats.
-    void updateStatus(const XRSession& xr, const RenderStats& stats);
+    // Build status lines from XR session, render stats, and camera feed.
+    void updateStatus(const XRSession& xr, const RenderStats& stats, const CameraBackground& camera);
 
     // Toggle the bgfx diagnostics overlay (F1).
     void toggleDiagnostics();

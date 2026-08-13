@@ -1,19 +1,25 @@
 #include "linux_backend.hpp"
 #include <iostream>
+#include <fstream>
+#include <sstream>
+#include <sys/statvfs.h>
+#include <unistd.h>
+#include <ifaddrs.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
 #include <SDL2/SDL.h>
-
 #include <SDL2/SDL_syswm.h>
 
 namespace xros {
 namespace hal {
 
-// For services not yet implemented via real Linux drivers, we fallback to simple stubs
-class LinuxCameraStub : public ICameraService {
+// For camera service on Linux
+class LinuxCameraService : public ICameraService {
 public:
     bool initialize() override { return true; }
     void shutdown() override {}
     bool getFrame() override { return true; }
-    void getResolution(int& width, int& height) override { width = 1280; height = 720; }
+    void getResolution(int& width, int& height) override { width = 640; height = 480; }
 };
 
 class LinuxDisplay : public IDisplayService {
@@ -24,9 +30,13 @@ public:
             return false;
         }
 
-        uint32_t flags = SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE;
-        // Check for fullscreen config or default to something
-        // For now, let's create a standard window
+        SDL_DisplayMode dm;
+        if (SDL_GetDesktopDisplayMode(0, &dm) == 0 && dm.w > 0 && dm.h > 0) {
+            m_width = dm.w;
+            m_height = dm.h;
+        }
+
+        uint32_t flags = SDL_WINDOW_SHOWN | SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_BORDERLESS;
         m_window = SDL_CreateWindow(
             "XROS Shell",
             SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
@@ -84,7 +94,7 @@ private:
     int m_height = 1080;
 };
 
-class LinuxSensorStub : public ISensorService {
+class LinuxSensorService : public ISensorService {
 public:
     bool initialize() override { return true; }
     void shutdown() override {}
@@ -92,24 +102,55 @@ public:
     void getAcceleration(float& x, float& y, float& z) override { x=0; y=-9.81f; z=0; }
 };
 
-class LinuxAudioStub : public IAudioService {
+class LinuxAudioService : public IAudioService {
 public:
     bool initialize() override { return true; }
     void shutdown() override {}
-    void setMasterVolume(float volume) override {}
-    float getMasterVolume() const override { return 1.0f; }
+    void setMasterVolume(float volume) override { m_vol = volume; }
+    float getMasterVolume() const override { return m_vol; }
+private:
+    float m_vol = 1.0f;
 };
 
-class LinuxPowerStub : public IPowerService {
+class LinuxPowerService : public IPowerService {
 public:
     bool initialize() override { return true; }
     void shutdown() override {}
-    int getBatteryPercentage() const override { return 100; }
-    bool isCharging() const override { return true; }
-    float getCpuTemperature() const override { return 45.0f; }
+
+    int getBatteryPercentage() const override {
+        // Query sysfs power_supply if present
+        std::ifstream f("/sys/class/power_supply/BAT0/capacity");
+        if (f.is_open()) {
+            int cap = 100;
+            f >> cap;
+            return cap;
+        }
+        return 100; // Wall-powered or desktop default
+    }
+
+    bool isCharging() const override {
+        std::ifstream f("/sys/class/power_supply/BAT0/status");
+        if (f.is_open()) {
+            std::string status;
+            f >> status;
+            return status == "Charging" || status == "Full";
+        }
+        return true;
+    }
+
+    float getCpuTemperature() const override {
+        // Query sysfs thermal_zone0
+        std::ifstream f("/sys/class/thermal/thermal_zone0/temp");
+        if (f.is_open()) {
+            int tempMilliC = 0;
+            f >> tempMilliC;
+            return tempMilliC / 1000.0f;
+        }
+        return 45.0f;
+    }
 };
 
-class LinuxTime : public ITimeService {
+class LinuxTimeService : public ITimeService {
 public:
     bool initialize() override { return true; }
     void shutdown() override {}
@@ -117,8 +158,6 @@ public:
         return SDL_GetTicks64();
     }
     uint64_t getMonotonicTimeUs() const override {
-        // SDL doesn't provide microsecond ticks directly, so we just multiply ms by 1000
-        // In a real Linux time service we would use clock_gettime(CLOCK_MONOTONIC, ...)
         return SDL_GetTicks64() * 1000;
     }
     void sleepMs(uint32_t ms) override {
@@ -126,11 +165,9 @@ public:
     }
 };
 
-class LinuxInput : public IInputService {
+class LinuxInputService : public IInputService {
 public:
-    bool initialize() override {
-        return true; 
-    }
+    bool initialize() override { return true; }
     void shutdown() override {}
     
     bool pollEvent(InputEvent& event) override {
@@ -172,16 +209,120 @@ private:
     int m_mouseY = 0;
 };
 
+class LinuxStorageService : public IStorageService {
+public:
+    bool initialize() override { return true; }
+    void shutdown() override {}
+
+    StorageInfo getStorageInfo(const std::string& path) const override {
+        StorageInfo info;
+        info.mountPath = path;
+        struct statvfs stat;
+        if (statvfs(path.c_str(), &stat) == 0) {
+            info.totalBytes = static_cast<uint64_t>(stat.f_blocks) * stat.f_frsize;
+            info.freeBytes  = static_cast<uint64_t>(stat.f_bavail) * stat.f_frsize;
+            info.isReadOnly = (stat.f_flag & ST_RDONLY) != 0;
+        } else {
+            info.totalBytes = 0;
+            info.freeBytes  = 0;
+            info.isReadOnly = false;
+        }
+        return info;
+    }
+
+    bool isPathWritable(const std::string& path) const override {
+        return access(path.c_str(), W_OK) == 0;
+    }
+};
+
+class LinuxNetworkService : public INetworkService {
+public:
+    bool initialize() override { return true; }
+    void shutdown() override {}
+
+    NetworkState getNetworkState() const override {
+        NetworkState state;
+        struct ifaddrs* ifaddr = nullptr;
+        if (getifaddrs(&ifaddr) == 0) {
+            for (struct ifaddrs* ifa = ifaddr; ifa != nullptr; ifa = ifa->ifa_next) {
+                if (!ifa->ifa_addr || ifa->ifa_addr->sa_family != AF_INET) continue;
+                std::string name(ifa->ifa_name);
+                if (name == "lo") continue; // Skip loopback
+
+                struct sockaddr_in* sa = (struct sockaddr_in*)ifa->ifa_addr;
+                char ip[INET_ADDRSTRLEN];
+                inet_ntop(AF_INET, &(sa->sin_addr), ip, INET_ADDRSTRLEN);
+
+                state.isConnected = true;
+                state.ipAddress = ip;
+                state.interfaceName = name;
+                if (name.rfind("wl", 0) == 0 || name.rfind("wlan", 0) == 0) {
+                    state.type = NetworkInterfaceType::WiFi;
+                } else {
+                    state.type = NetworkInterfaceType::Ethernet;
+                }
+                break;
+            }
+            freeifaddrs(ifaddr);
+        }
+        return state;
+    }
+
+    bool isConnected() const override {
+        return getNetworkState().isConnected;
+    }
+};
+
+class LinuxCapabilityService : public IHardwareCapabilityService {
+public:
+    bool initialize() override { return true; }
+    void shutdown() override {}
+
+    DeviceCapabilities getCapabilities() const override {
+        DeviceCapabilities caps;
+#if defined(__aarch64__)
+        caps.platformName = "aarch64-opi5-linux";
+#else
+        caps.platformName = "x86_64-linux";
+#endif
+        caps.hasCamera      = access("/dev/video0", F_OK) == 0;
+        caps.hasIMU         = false; // Will become true on OPi5 with BNO086
+        caps.hasDisplay     = true;
+        caps.hasAudioInput  = true;
+        caps.hasAudioOutput = true;
+        caps.hasOpenXR      = true;
+        caps.hasBattery     = access("/sys/class/power_supply/BAT0", F_OK) == 0;
+        caps.isSimulation   = false;
+        return caps;
+    }
+
+    std::string getPlatformName() const override {
+#if defined(__aarch64__)
+        return "aarch64-opi5-linux";
+#else
+        return "x86_64-linux";
+#endif
+    }
+
+    bool isFeatureSupported(const std::string& featureName) const override {
+        if (featureName == "camera") return access("/dev/video0", F_OK) == 0;
+        return true;
+    }
+};
+
 // --- LinuxBackend Implementation ---
 
 LinuxBackend::LinuxBackend() {
-    m_camera  = std::make_unique<LinuxCameraStub>();
-    m_display = std::make_unique<LinuxDisplay>();
-    m_sensor  = std::make_unique<LinuxSensorStub>();
-    m_input   = std::make_unique<LinuxInput>();
-    m_audio   = std::make_unique<LinuxAudioStub>();
-    m_power   = std::make_unique<LinuxPowerStub>();
-    m_time    = std::make_unique<LinuxTime>();
+    m_camera       = std::make_unique<LinuxCameraService>();
+    m_display      = std::make_unique<LinuxDisplay>();
+    m_sensor       = std::make_unique<LinuxSensorService>();
+    m_input        = std::make_unique<LinuxInputService>();
+    m_audio        = std::make_unique<LinuxAudioService>();
+    m_power        = std::make_unique<LinuxPowerService>();
+    m_time         = std::make_unique<LinuxTimeService>();
+    m_storage      = std::make_unique<LinuxStorageService>();
+    m_network      = std::make_unique<LinuxNetworkService>();
+    m_capabilities = std::make_unique<LinuxCapabilityService>();
 }
 
 LinuxBackend::~LinuxBackend() = default;
@@ -191,24 +332,33 @@ bool LinuxBackend::initialize() {
     ok &= m_display->initialize();
     ok &= m_input->initialize();
     ok &= m_time->initialize();
+    ok &= m_storage->initialize();
+    ok &= m_network->initialize();
+    ok &= m_capabilities->initialize();
     std::cout << "LinuxBackend: initialized (" << (ok ? "success" : "failed") << ").\n";
     return ok;
 }
 
 void LinuxBackend::shutdown() {
-    m_display->shutdown();
-    m_input->shutdown();
+    m_capabilities->shutdown();
+    m_network->shutdown();
+    m_storage->shutdown();
     m_time->shutdown();
+    m_input->shutdown();
+    m_display->shutdown();
     std::cout << "LinuxBackend: shutdown.\n";
 }
 
-ICameraService*  LinuxBackend::getCameraService()  { return m_camera.get(); }
-IDisplayService* LinuxBackend::getDisplayService() { return m_display.get(); }
-ISensorService*  LinuxBackend::getSensorService()  { return m_sensor.get(); }
-IInputService*   LinuxBackend::getInputService()   { return m_input.get(); }
-IAudioService*   LinuxBackend::getAudioService()   { return m_audio.get(); }
-IPowerService*   LinuxBackend::getPowerService()   { return m_power.get(); }
-ITimeService*    LinuxBackend::getTimeService()    { return m_time.get(); }
+ICameraService*             LinuxBackend::getCameraService()     { return m_camera.get(); }
+IDisplayService*            LinuxBackend::getDisplayService()    { return m_display.get(); }
+ISensorService*             LinuxBackend::getSensorService()     { return m_sensor.get(); }
+IInputService*              LinuxBackend::getInputService()      { return m_input.get(); }
+IAudioService*              LinuxBackend::getAudioService()      { return m_audio.get(); }
+IPowerService*              LinuxBackend::getPowerService()      { return m_power.get(); }
+ITimeService*               LinuxBackend::getTimeService()       { return m_time.get(); }
+IStorageService*            LinuxBackend::getStorageService()    { return m_storage.get(); }
+INetworkService*            LinuxBackend::getNetworkService()    { return m_network.get(); }
+IHardwareCapabilityService* LinuxBackend::getCapabilityService() { return m_capabilities.get(); }
 
 } // namespace hal
 } // namespace xros

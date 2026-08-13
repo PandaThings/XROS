@@ -1,8 +1,13 @@
+/* The document body covers the whole viewport and is drawn in VIEW_UI, which
+   bgfx submits AFTER VIEW_BG (camera passthrough) and VIEW_3D. Any opaque
+   colour here repaints the entire screen and hides the camera feed and the
+   spatial scene, leaving only the HUD panel visible. For optical see-through
+   the body MUST stay fully transparent — only child elements get a fill. */
 body {
     font-family: DejaVu Sans;
     font-size: 14dp;
     color: #ffffff;
-    background-color: #0d1117;
+    background-color: rgba(0, 0, 0, 0);
     width: 100%;
     height: 100%;
     margin: 0;

@@ -1,4 +1,5 @@
 #include "xros/hal/device_manager.hpp"
+#include "xros/hal/logger.hpp"
 #include "backend/mock/mock_backend.hpp"
 #include "backend/linux/linux_backend.hpp"
 
@@ -15,6 +16,9 @@ DeviceManager& DeviceManager::get() {
 }
 
 bool DeviceManager::initialize(const std::string& configPath) {
+    Logger::get().initialize("/tmp/xros.log", LogLevel::Info);
+    Logger::get().info("HAL", "Initializing DeviceManager (config=" + configPath + ")");
+
     std::string backendType = "auto";
 
     // 1. Read Config
@@ -22,54 +26,53 @@ bool DeviceManager::initialize(const std::string& configPath) {
     if (configFile.is_open()) {
         std::string line;
         while (std::getline(configFile, line)) {
-            // Very simple parser for backend=xxx
             if (line.find("backend") != std::string::npos) {
                 auto pos = line.find("=");
                 if (pos != std::string::npos) {
                     backendType = line.substr(pos + 1);
-                    // trim spaces
-                    backendType.erase(0, backendType.find_first_not_of(" \t\r\n"));
-                    backendType.erase(backendType.find_last_not_of(" \t\r\n") + 1);
+                    backendType.erase(0, backendType.find_first_not_of(" \t\r\n\"'"));
+                    backendType.erase(backendType.find_last_not_of(" \t\r\n\"'") + 1);
                 }
             }
         }
     } else {
-        std::cout << "HAL: Config file " << configPath << " not found, defaulting to auto.\n";
+        Logger::get().notice("HAL", "Config file " + configPath + " not found, defaulting backend to auto.");
     }
 
-    std::cout << "HAL: Requested backend: " << backendType << "\n";
+    Logger::get().info("HAL", "Selected backend mode: " + backendType);
 
     // 2. Auto Detect / Select Backend
     if (backendType == "auto") {
-        // Simple auto-detect: try Linux, fallback to Mock
-        // In a real scenario, this might probe /dev nodes. For now, default to Linux.
         backendType = "linux";
     }
 
     if (backendType == "linux") {
-        std::cout << "HAL: Initializing Linux Backend...\n";
+        Logger::get().info("HAL", "Instantiating LinuxBackend...");
         m_backend = std::make_unique<LinuxBackend>();
-    } else if (backendType == "mock") {
-        std::cout << "HAL: Initializing Mock Backend...\n";
+    } else if (backendType == "mock" || backendType == "simulation") {
+        Logger::get().info("HAL", "Instantiating MockBackend (Simulation Mode)...");
         m_backend = std::make_unique<MockBackend>();
     } else {
-        std::cerr << "HAL: Unknown backend type: " << backendType << ", falling back to Mock.\n";
+        Logger::get().warning("HAL", "Unknown backend type '" + backendType + "', falling back to MockBackend.");
         m_backend = std::make_unique<MockBackend>();
     }
 
     if (!m_backend->initialize()) {
-        std::cerr << "HAL: Backend initialization failed!\n";
+        Logger::get().critical("HAL", "Backend initialization failed!");
         return false;
     }
 
+    Logger::get().info("HAL", "DeviceManager initialization complete.");
     return true;
 }
 
 void DeviceManager::shutdown() {
     if (m_backend) {
+        Logger::get().info("HAL", "Shutting down HAL backend...");
         m_backend->shutdown();
         m_backend.reset();
     }
+    Logger::get().shutdown();
 }
 
 } // namespace hal

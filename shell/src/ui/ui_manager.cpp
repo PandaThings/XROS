@@ -78,7 +78,7 @@ void UIManager::toggleDiagnostics() {
     m_showDiagnostics = !m_showDiagnostics;
 }
 
-void UIManager::updateStatus(const XRSession& xr, const RenderStats& stats) {
+void UIManager::updateStatus(const XRSession& xr, const RenderStats& stats, const CameraBackground& camera) {
     m_lastStats = stats;
     m_xrStatus = xr.statusString();
 
@@ -97,7 +97,21 @@ void UIManager::updateStatus(const XRSession& xr, const RenderStats& stats) {
             std::snprintf(buf, sizeof(buf), "%.2f ms", stats.frameMs);
             el->SetInnerRML(buf);
         }
+        if (auto* el = m_doc->GetElementById("cam-status")) {
+            el->SetInnerRML(camera.statusString().c_str());
+        }
+        if (auto* el = m_doc->GetElementById("cam-frames")) {
+            char buf[32];
+            std::snprintf(buf, sizeof(buf), "%u", camera.frameCount());
+            el->SetInnerRML(buf);
+        }
     }
+
+    // Hardware debug text overlay (always visible via bgfx text layer)
+    bgfx::dbgTextClear();
+    bgfx::dbgTextPrintf(1, 1, 0x0f, "[AQUESA XROS HARDWARE DEBUGGER]");
+    bgfx::dbgTextPrintf(1, 2, 0x0e, "Camera: %s", camera.statusString().c_str());
+    bgfx::dbgTextPrintf(1, 3, 0x0a, "Camera Dequeues: %u frames", camera.frameCount());
 }
 
 void UIManager::render(uint32_t width, uint32_t height) {

@@ -1,55 +1,48 @@
 #!/usr/bin/env python3
+import zlib
 import struct
 
-def write_tga(filename, width, height, text):
-    # Uncompressed True-Color TGA
-    # Header: id_length(0), color_map_type(0), image_type(2 for uncompressed true-color)
-    header = bytearray([0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+def write_png(filename, width, height):
+    # PNG Signature
+    png_sig = b'\x89PNG\r\n\x1a\n'
     
-    # Width and height (little endian)
-    header += struct.pack('<HH', width, height)
+    # IHDR chunk: width, height, 8 bit depth, 2 (RGB), 0 compression, 0 filter, 0 interlace
+    ihdr_data = struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)
+    ihdr_crc = zlib.crc32(b'IHDR' + ihdr_data)
+    ihdr_chunk = struct.pack('>I', len(ihdr_data)) + b'IHDR' + ihdr_data + struct.pack('>I', ihdr_crc)
     
-    # Bits per pixel (24) and image descriptor (0)
-    header += bytearray([24, 0])
+    # Raw RGB image data with filter byte (0) per scanline
+    raw_data = bytearray()
+    cx, cy = width / 2, height / 2
+    for y in range(height):
+        raw_data.append(0) # filter type 0 (None)
+        for x in range(width):
+            r, g, b = 15, 23, 42 # Dark slate #0f172a
+            dist_sq = (x - cx)**2 + (y - cy)**2
+            if dist_sq < 25000:
+                intensity = 1.0 - (dist_sq / 25000.0)
+                r = int(r + intensity * 60)
+                g = int(g + intensity * 120)
+                b = int(b + intensity * 200)
+            
+            # Simple X shape in center
+            if abs(x - cx - (y - cy)) < 12 or abs(x - cx + (y - cy)) < 12:
+                if abs(x - cx) < 60 and abs(y - cy) < 60:
+                    r, g, b = 88, 166, 255
+            
+            raw_data.extend([min(255, max(0, r)), min(255, max(0, g)), min(255, max(0, b))])
+            
+    compressed = zlib.compress(bytes(raw_data), level=9)
+    idat_crc = zlib.crc32(b'IDAT' + compressed)
+    idat_chunk = struct.pack('>I', len(compressed)) + b'IDAT' + compressed + struct.pack('>I', idat_crc)
+    
+    # IEND chunk
+    iend_crc = zlib.crc32(b'IEND')
+    iend_chunk = struct.pack('>I', 0) + b'IEND' + struct.pack('>I', iend_crc)
     
     with open(filename, 'wb') as f:
-        f.write(header)
-        
-        # We will write a dark gradient and some basic shape for the logo
-        for y in range(height):
-            for x in range(width):
-                # Calculate color
-                # BGR format
-                
-                # Dark background
-                b, g, r = 25, 20, 20
-                
-                # Gradient based on distance from center
-                cx = width / 2
-                cy = height / 2
-                dist_sq = ((x - cx) ** 2 + (y - cy) ** 2)
-                
-                if dist_sq < 20000:
-                    intensity = 1.0 - (dist_sq / 20000.0)
-                    r = int(r + intensity * 100)
-                    g = int(g + intensity * 150)
-                    b = int(b + intensity * 200)
-                
-                # "XROS" text is hard to draw pixel by pixel without a font library
-                # So we'll draw a distinctive glowing shape instead.
-                # A cross shape for 'X'
-                if abs(x - cx) < 15 and abs(y - cy) < 60:
-                    b, g, r = 255, 100, 100
-                if abs(x - cx) < 60 and abs(y - cy) < 15:
-                    b, g, r = 255, 100, 100
+        f.write(png_sig + ihdr_chunk + idat_chunk + iend_chunk)
 
-                # clamp
-                b = min(255, max(0, b))
-                g = min(255, max(0, g))
-                r = min(255, max(0, r))
-                
-                f.write(bytes([b, g, r]))
-
-print("Generating TGA splash...")
-write_tga("splash.tga", 640, 480, "XROS")
+print("Generating real PNG splash image...")
+write_png("splash.png", 640, 480)
 print("Done.")

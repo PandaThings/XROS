@@ -4,6 +4,9 @@
 #include <ctime>
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "xros/hal/diagnostics.hpp"
+#include "xros/hal/logger.hpp"
+
 namespace xros {
 
 XROSShell::XROSShell(const ShellConfig& cfg) : m_cfg(cfg) {}
@@ -31,6 +34,10 @@ bool XROSShell::initSubsystems() {
         return false;
     }
 
+    // Print HAL diagnostics report to logger
+    hal::Logger::get().info("XROSShell", "HAL Subsystems online. Diagnostic Report:\n" +
+                                        hal::DiagnosticManager::get().generateFormattedReport());
+
     auto* display = hal::DeviceManager::get().getDisplayService();
     if (!display) {
         std::cerr << "Failed to get DisplayService from HAL.\n";
@@ -38,10 +45,21 @@ bool XROSShell::initSubsystems() {
     }
 
     // 2. Render Manager (bgfx)
-    if (!m_render.init(display->getNativeWindowHandle(), display->getNativeDisplayType(), m_cfg.windowWidth, m_cfg.windowHeight)) {
+    // Size bgfx to the window the HAL actually created, not to ShellConfig.
+    // LinuxDisplay picks the desktop mode via SDL_GetDesktopDisplayMode, so on
+    // any panel that is not exactly 1920x1080 the config values would leave the
+    // backbuffer and every view rect mismatched against the real surface.
+    const uint32_t surfaceW = display->width()  > 0 ? (uint32_t)display->width()  : m_cfg.windowWidth;
+    const uint32_t surfaceH = display->height() > 0 ? (uint32_t)display->height() : m_cfg.windowHeight;
+    std::cout << "XROSShell: Display surface " << surfaceW << "x" << surfaceH << "\n";
+
+    if (!m_render.init(display->getNativeWindowHandle(), display->getNativeDisplayType(), surfaceW, surfaceH)) {
         std::cerr << "RenderManager failed to init.\n";
         return false;
     }
+
+    // 3. Camera Background (soft-fail — no camera = black background)
+    m_camera.init(m_render, "/dev/video0");
 
     // 3. XR Session (OpenXR)
     m_xr.init(); // Soft fail -> goes into dev/simulation mode
@@ -99,7 +117,7 @@ void XROSShell::mainLoop() {
         m_scene.update(dt);
         
         // Feed status to UI
-        m_ui.updateStatus(m_xr, m_render.stats());
+        m_ui.updateStatus(m_xr, m_render.stats(), m_camera);
 
         // Push live clock to the top bar of the status panel
         if (auto* panel = m_scene.statusPanel()) {
@@ -115,6 +133,10 @@ void XROSShell::mainLoop() {
         glm::mat4 view, proj;
         buildCamera(view, proj);
 
+        // Camera passthrough layer (renders first, behind everything)
+        m_camera.update();
+        m_camera.render(m_render.width(), m_render.height());
+
         m_scene.render(view, proj);
         m_ui.render(m_render.width(), m_render.height());
 
@@ -128,6 +150,7 @@ void XROSShell::shutdown() {
     std::cout << "Shutting down XROS Shell...\n";
     m_ui.shutdown();
     m_scene.shutdown();
+    m_camera.shutdown();
     m_input.shutdown();
     m_xr.shutdown();
     m_render.shutdown();
