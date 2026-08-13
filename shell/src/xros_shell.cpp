@@ -6,6 +6,7 @@
 
 #include "xros/hal/diagnostics.hpp"
 #include "xros/hal/logger.hpp"
+#include "xros/services/services.hpp"
 
 namespace xros {
 
@@ -34,8 +35,22 @@ bool XROSShell::initSubsystems() {
         return false;
     }
 
+    // 2. Register & Start XROS System Services (Phase 2)
+    services::SystemStateManager::get().setState(services::SystemState::Initializing, "Booting Services");
+    auto& svcMgr = services::ServiceManager::get();
+    svcMgr.registerService(std::shared_ptr<services::IService>(&services::SettingsManager::get(), [](services::IService*){}));
+    svcMgr.registerService(std::shared_ptr<services::IService>(&services::PermissionManager::get(), [](services::IService*){}));
+    svcMgr.registerService(std::shared_ptr<services::IService>(&services::NotificationManager::get(), [](services::IService*){}));
+    svcMgr.registerService(std::shared_ptr<services::IService>(&services::ResourceManager::get(), [](services::IService*){}));
+    svcMgr.registerService(std::shared_ptr<services::IService>(&services::IdentityManager::get(), [](services::IService*){}));
+    svcMgr.startAllServices();
+
+    // Log System Ready State
+    services::SystemStateManager::get().setState(services::SystemState::Ready, "Services Active");
+    services::NotificationManager::get().pushNotification("XROS Kernel", "System Boot Complete", "XROS Platform Foundation & Services Online", services::NotificationPriority::Normal);
+
     // Print HAL diagnostics report to logger
-    hal::Logger::get().info("XROSShell", "HAL Subsystems online. Diagnostic Report:\n" +
+    hal::Logger::get().info("XROSShell", "HAL & Services online. Diagnostic Report:\n" +
                                         hal::DiagnosticManager::get().generateFormattedReport());
 
     auto* display = hal::DeviceManager::get().getDisplayService();

@@ -107,6 +107,19 @@ endif()
 add_executable(xros-hal-tests hal/tests/hal_tests.cpp)
 target_link_libraries(xros-hal-tests PRIVATE xros-hal)
 
+# ─── System Services Library ─────────────────────────────────────────────────
+file(GLOB_RECURSE SERVICES_SOURCES "services/src/*.cpp")
+add_library(xros-services STATIC ${SERVICES_SOURCES})
+target_include_directories(xros-services PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/services/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/hal/include"
+)
+target_link_libraries(xros-services PRIVATE xros-hal)
+
+# ─── Services Unit Tests ─────────────────────────────────────────────────────
+add_executable(xros-services-tests services/tests/services_tests.cpp)
+target_link_libraries(xros-services-tests PRIVATE xros-services xros-hal)
+
 
 # ─── Source files ────────────────────────────────────────────────────────────
 set(XROS_SOURCES
@@ -130,6 +143,7 @@ add_dependencies(xros-shell xros_shaders)
 
 target_include_directories(xros-shell PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/services/include"
     "${CMAKE_BINARY_DIR}/generated"
     "${CMAKE_BINARY_DIR}/generated/shaders"
     "${FREETYPE_INCLUDE_DIRS}"
@@ -144,6 +158,7 @@ else()
 endif()
 
 target_link_libraries(xros-shell
+    xros-services
     xros-hal
     bgfx
     bx
