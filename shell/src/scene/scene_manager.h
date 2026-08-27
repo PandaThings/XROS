@@ -31,6 +31,8 @@ private:
     bgfx::ProgramHandle        m_program  = BGFX_INVALID_HANDLE;
     std::unique_ptr<GridFloor>    m_grid;
     std::unique_ptr<SpatialPanel> m_statusPanel;
+    std::unique_ptr<SpatialPanel> m_clockPanel;
+    std::unique_ptr<SpatialPanel> m_monitorPanel;
 };
 
 } // namespace xros

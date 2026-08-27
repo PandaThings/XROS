@@ -1,8 +1,4 @@
-/* The document body covers the whole viewport and is drawn in VIEW_UI, which
-   bgfx submits AFTER VIEW_BG (camera passthrough) and VIEW_3D. Any opaque
-   colour here repaints the entire screen and hides the camera feed and the
-   spatial scene, leaving only the HUD panel visible. For optical see-through
-   the body MUST stay fully transparent — only child elements get a fill. */
+/* Aquesa XROS Consumer Spatial HUD Design System */
 body {
     font-family: DejaVu Sans;
     font-size: 14dp;
@@ -18,52 +14,119 @@ div {
     display: block;
 }
 
-#status-panel {
+/* ── Top HUD System Bar ──────────────────────────────────── */
+#top-bar {
     position: absolute;
-    top: 25dp;
-    left: 25dp;
-    width: 380dp;
-    background-color: rgba(22, 27, 34, 230);
+    top: 15dp;
+    left: 2%;
+    right: 2%;
+    height: 44dp;
+    background-color: rgba(13, 17, 23, 220);
     border-width: 1dp;
     border-color: #30363d;
-    border-radius: 10dp;
-    padding: 20dp;
+    border-radius: 12dp;
+    padding-left: 14dp;
+    padding-right: 14dp;
 }
 
-.logo {
-    font-size: 22dp;
+.brand {
+    float: left;
+    font-size: 15dp;
     font-weight: bold;
     color: #58a6ff;
-    margin-bottom: 15dp;
-    text-align: left;
+    line-height: 44dp;
+    width: 25%;
 }
 
-.status-item {
-    margin-bottom: 8dp;
-    padding: 8dp 12dp;
-    background-color: #0d1117;
+.hud-center {
+    float: left;
+    width: 45%;
+    text-align: center;
+    line-height: 44dp;
+}
+
+.clock-display {
+    font-size: 17dp;
+    font-weight: bold;
+    color: #ffffff;
+    margin-right: 12dp;
+}
+
+.ai-pill {
+    background-color: rgba(35, 134, 54, 210);
+    border-width: 1dp;
+    border-color: #2ea043;
+    border-radius: 8dp;
+    padding: 3dp 8dp;
+    font-size: 11dp;
+    font-weight: bold;
+    color: #ffffff;
+}
+
+.hud-right {
+    float: right;
+    width: 30%;
+    text-align: right;
+    line-height: 44dp;
+}
+
+.stat-badge {
+    display: inline-block;
+    background-color: rgba(22, 27, 34, 200);
     border-width: 1dp;
     border-color: #30363d;
     border-radius: 6dp;
-    height: 20dp;
+    padding: 3dp 8dp;
+    font-size: 11dp;
+    color: #c9d1d9;
+    margin-left: 6dp;
 }
 
-.label {
+/* ── Bottom UNI AI Assistant Dock ────────────────────────── */
+#ai-dock {
+    position: absolute;
+    bottom: 20dp;
+    left: 10%;
+    right: 10%;
+    height: 64dp;
+    background-color: rgba(15, 20, 28, 235);
+    border-width: 1dp;
+    border-color: #58a6ff;
+    border-radius: 14dp;
+    padding: 8dp 16dp;
+}
+
+.dock-header {
+    height: 18dp;
+}
+
+.dock-title {
     float: left;
-    width: 90dp;
-    color: #8b949e;
-    font-size: 13dp;
-    line-height: 20dp;
-}
-
-.value {
-    float: right;
-    width: 240dp;
-    color: #58a6ff;
-    font-weight: bold;
     font-size: 12dp;
-    line-height: 20dp;
-    text-align: right;
+    font-weight: bold;
+    color: #58a6ff;
 }
 
+.voice-badge {
+    float: right;
+    background-color: rgba(31, 111, 235, 200);
+    border-radius: 6dp;
+    padding: 2dp 6dp;
+    font-size: 10dp;
+    font-weight: bold;
+    color: #ffffff;
+}
+
+.dock-text {
+    font-size: 13dp;
+    font-weight: bold;
+    color: #f0f6fc;
+    margin-top: 4dp;
+}
+
+.dock-caption {
+    font-size: 11dp;
+    color: #7ee787;
+    margin-top: 2dp;
+}
 

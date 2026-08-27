@@ -190,6 +190,10 @@ public:
                     case SDLK_RIGHT:  event.action = InputAction::NavigateRight; return true;
                     case SDLK_RETURN: event.action = InputAction::Select; return true;
                     case SDLK_BACKSPACE: event.action = InputAction::Back; return true;
+                    case SDLK_o:     event.action = InputAction::LaunchSettings; return true;
+                    case SDLK_b:     event.action = InputAction::QueryBattery; return true;
+                    case SDLK_t:     event.action = InputAction::QueryTime; return true;
+                    case SDLK_v:     event.action = InputAction::VoiceCommand; return true;
                 }
             }
             

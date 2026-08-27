@@ -120,6 +120,43 @@ target_link_libraries(xros-services PRIVATE xros-hal)
 add_executable(xros-services-tests services/tests/services_tests.cpp)
 target_link_libraries(xros-services-tests PRIVATE xros-services xros-hal)
 
+# ─── Application Runtime Library ─────────────────────────────────────────────
+file(GLOB_RECURSE RUNTIME_SOURCES "runtime/src/*.cpp")
+add_library(xros-runtime STATIC ${RUNTIME_SOURCES})
+target_include_directories(xros-runtime PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/runtime/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/sdk/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/services/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/hal/include"
+)
+target_link_libraries(xros-runtime PRIVATE xros-services xros-hal)
+
+# ─── Runtime & SDK Unit Tests ────────────────────────────────────────────────
+add_executable(xros-runtime-tests runtime/tests/runtime_tests.cpp)
+target_include_directories(xros-runtime-tests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/apps"
+)
+target_link_libraries(xros-runtime-tests PRIVATE xros-runtime xros-services xros-hal)
+
+# ─── UNI AI Platform Library ─────────────────────────────────────────────────
+file(GLOB_RECURSE AI_SOURCES "ai/src/*.cpp")
+add_library(xros-ai STATIC ${AI_SOURCES})
+target_include_directories(xros-ai PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/ai/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/runtime/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/sdk/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/services/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/hal/include"
+)
+target_link_libraries(xros-ai PRIVATE xros-runtime xros-services xros-hal pthread)
+
+# ─── UNI AI Unit Tests ───────────────────────────────────────────────────────
+add_executable(xros-ai-tests ai/tests/ai_tests.cpp)
+target_include_directories(xros-ai-tests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/apps"
+)
+target_link_libraries(xros-ai-tests PRIVATE xros-ai xros-runtime xros-services xros-hal)
+
 
 # ─── Source files ────────────────────────────────────────────────────────────
 set(XROS_SOURCES
@@ -143,7 +180,11 @@ add_dependencies(xros-shell xros_shaders)
 
 target_include_directories(xros-shell PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ai/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/runtime/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/sdk/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/services/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/apps"
     "${CMAKE_BINARY_DIR}/generated"
     "${CMAKE_BINARY_DIR}/generated/shaders"
     "${FREETYPE_INCLUDE_DIRS}"
@@ -158,6 +199,8 @@ else()
 endif()
 
 target_link_libraries(xros-shell
+    xros-ai
+    xros-runtime
     xros-services
     xros-hal
     bgfx

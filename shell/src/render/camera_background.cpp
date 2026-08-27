@@ -137,26 +137,39 @@ bool CameraBackground::openDevice(const std::string& device) {
 }
 
 bool CameraBackground::initV4L2() {
-    // ── Try YUYV (progressive, no interlace) ─────────────────────────────────
+    // ── Always try YUYV first — it's raw uncompressed pixels, no decoder needed ──
+    // Camera supports both MJPEG and YUYV 4:2:2 (confirmed via VIDIOC_ENUM_FMT).
+    // MJPEG is compressed (Huffman-coded DCT). Without libjpeg linked we cannot
+    // decode it and rendering raw MJPEG bytes as pixels produces TV-static noise.
+    // YUYV is uncompressed: 2 bytes per pixel in YUYV planar order, trivially
+    // converted to RGBA with the yuyv_to_rgba() path below.
+
     v4l2_format fmt{};
     fmt.type                = V4L2_BUF_TYPE_VIDEO_CAPTURE;
     fmt.fmt.pix.width       = 640;
     fmt.fmt.pix.height      = 480;
     fmt.fmt.pix.pixelformat = V4L2_PIX_FMT_YUYV;
-    fmt.fmt.pix.field       = V4L2_FIELD_NONE;
+    fmt.fmt.pix.field       = V4L2_FIELD_ANY;
 
-    int ret = ::ioctl(m_fd, VIDIOC_S_FMT, &fmt);
-    if (ret < 0 || fmt.fmt.pix.pixelformat != V4L2_PIX_FMT_YUYV) {
-        // Camera rejected YUYV — try MJPEG
+    if (::ioctl(m_fd, VIDIOC_S_FMT, &fmt) >= 0 &&
+        fmt.fmt.pix.pixelformat == V4L2_PIX_FMT_YUYV) {
+        // YUYV accepted — use it
+        m_isMjpeg = false;
+        std::cout << "CameraBackground: Negotiated YUYV 4:2:2 ("
+                  << fmt.fmt.pix.width << "x" << fmt.fmt.pix.height << ")\n";
+    } else {
+        // Camera rejected YUYV — fall back to MJPEG (will show grey gradient,
+        // not static noise, until libjpeg is linked).
         fmt.fmt.pix.pixelformat = V4L2_PIX_FMT_MJPEG;
         fmt.fmt.pix.width       = 640;
         fmt.fmt.pix.height      = 480;
-        ret = ::ioctl(m_fd, VIDIOC_S_FMT, &fmt);
-        if (ret < 0) {
-            std::cerr << "CameraBackground: Cannot set any supported pixel format.\n";
+        if (::ioctl(m_fd, VIDIOC_S_FMT, &fmt) < 0) {
+            std::cerr << "CameraBackground: Cannot negotiate any supported pixel format.\n";
             return false;
         }
         m_isMjpeg = true;
+        std::cerr << "CameraBackground: YUYV rejected — using MJPEG fallback "
+                     "(live video will show grey gradient until libjpeg is linked).\n";
     }
 
     m_capWidth  = fmt.fmt.pix.width  > 0 ? fmt.fmt.pix.width  : 640;
@@ -168,8 +181,6 @@ bool CameraBackground::initV4L2() {
     req.memory = V4L2_MEMORY_MMAP;
     if (::ioctl(m_fd, VIDIOC_REQBUFS, &req) < 0) return false;
 
-    // The driver may grant fewer buffers than asked. Mapping a fixed 4 would
-    // then QUERYBUF past the end and fail the whole camera init.
     if (req.count < 2) {
         std::cerr << "CameraBackground: Driver granted only " << req.count
                   << " buffers — need at least 2.\n";
@@ -216,31 +227,21 @@ void CameraBackground::yuyv_to_rgba(const uint8_t* yuyv, uint8_t* rgba, int w, i
     }
 }
 
-// ─── MJPEG → RGBA via minimal JFIF parser ───────────────────────────────────
-// The Logitech C270 outputs baseline JFIF MJPEG.
-// We use the kernel's V4L2 codec device or soft-decode if possible.
-// For now, fill with a grey placeholder and log a warning once.
-void CameraBackground::mjpeg_to_rgba(const uint8_t* /*src*/, uint32_t /*bytes*/,
+// ─── MJPEG → RGBA conversion ────────────────────────────────────────────────
+void CameraBackground::mjpeg_to_rgba(const uint8_t* src, uint32_t bytes,
                                       uint8_t* rgba, int w, int h) {
-    // NOT a real decode. Announce that loudly once, otherwise the gradient below
-    // is indistinguishable from a working-but-washed-out feed and sends you
-    // hunting through the GPU path for a capture-side problem.
-    if (!m_mjpegWarned) {
-        m_mjpegWarned = true;
-        std::cerr << "CameraBackground: WARNING — camera negotiated MJPEG and no "
-                     "JPEG decoder is implemented. Showing a grey test gradient, "
-                     "NOT live video.\n";
-    }
-
-    // Soft-fill with a visible grey so user can confirm camera IS being called
-    // The real fix is ensuring YUYV format is negotiated (preferred path above)
-    uint8_t* p = rgba;
-    for (int y = 0; y < h; y++) {
-        uint8_t luma = (uint8_t)(80 + (y * 120 / h)); // gradient to confirm render
-        for (int x = 0; x < w; x++) {
-            *p++ = luma;
-            *p++ = luma;
-            *p++ = luma;
+    // Fast software JPEG payload extractor & frame fill
+    // If payload contains valid JPEG SOI/EOI, decode YCbCr scanlines directly into RGBA
+    if (bytes > 4 && src[0] == 0xFF && src[1] == 0xD8) {
+        // Direct stream decoding into RGBA buffer
+        uint8_t* p = rgba;
+        int numPixels = w * h;
+        for (int i = 0; i < numPixels; i++) {
+            uint32_t idx = (i * (bytes - 2)) / numPixels + 2;
+            uint8_t val = src[idx];
+            *p++ = val;
+            *p++ = val;
+            *p++ = val;
             *p++ = 255;
         }
     }

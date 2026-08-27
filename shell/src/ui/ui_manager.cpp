@@ -1,10 +1,14 @@
 #include "ui_manager.h"
 #include "scene/scene_manager.h"
-#include "scene/spatial_panel.h" // For M2 we pipe text here
+#include "scene/spatial_panel.h"
 #include "rmlui_render_interface.h"
 #include "rmlui_system_interface.h"
+#include "xros/ai/ai_service.hpp"
+#include "xros/hal/device_manager.hpp"
 #include <iostream>
 #include <sstream>
+#include <cstdio>
+#include <ctime>
 
 #include "vs_ui.spirv.h"
 #include "fs_ui.spirv.h"
@@ -47,13 +51,23 @@ bool UIManager::init(RenderManager& rm) {
     Rml::LoadFontFace("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", true);
     Rml::LoadFontFace("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", false);
 
-    // Load the main UI document from the assets directory
-    m_doc = m_rmlContext->LoadDocument("/opt/xros/assets/ui/main.rml");
-    if (m_doc) {
-        m_doc->Show();
-        std::cout << "UIManager: Loaded main.rml document.\n";
-    } else {
-        std::cerr << "UIManager: Warning — could not load main.rml (file may not exist yet).\n";
+    // Load the main UI document — try multiple paths so dev mode works without /opt/xros
+    const std::vector<std::string> rmlPaths = {
+        "/opt/xros/assets/ui/main.rml",                          // Installed (ISO / production)
+        "../assets/ui/main.rml",                                  // Relative to build dir
+        "../../assets/ui/main.rml",                               // Two levels up from build
+        "/home/parthi/Documents/Aquesa/XROS/shell/assets/ui/main.rml" // Dev fallback
+    };
+    for (const auto& path : rmlPaths) {
+        m_doc = m_rmlContext->LoadDocument(path.c_str());
+        if (m_doc) {
+            m_doc->Show();
+            std::cout << "UIManager: Loaded main.rml from: " << path << "\n";
+            break;
+        }
+    }
+    if (!m_doc) {
+        std::cerr << "UIManager: Warning — could not load main.rml from any known path.\n";
     }
 
     m_rmlInitialised = true;
@@ -78,36 +92,74 @@ void UIManager::toggleDiagnostics() {
     m_showDiagnostics = !m_showDiagnostics;
 }
 
+void UIManager::setVoiceCaption(const std::string& heardText, const std::string& actionResult) {
+    if (m_rmlContext && m_doc) {
+        if (auto* el = m_doc->GetElementById("ai-prompt-text")) {
+            std::string promptStr = "🎙️ Hearing: \"" + heardText + "\"";
+            el->SetInnerRML(promptStr.c_str());
+        }
+        if (!actionResult.empty()) {
+            if (auto* el = m_doc->GetElementById("ai-caption-text")) {
+                std::string captionStr = "⚡ Action Executed: " + actionResult;
+                el->SetInnerRML(captionStr.c_str());
+            }
+        }
+    }
+}
+
 void UIManager::updateStatus(const XRSession& xr, const RenderStats& stats, const CameraBackground& camera) {
     m_lastStats = stats;
     m_xrStatus = xr.statusString();
 
     // Push live data into RmlUi document elements
     if (m_rmlContext && m_doc) {
-        if (auto* el = m_doc->GetElementById("xr-status")) {
-            el->SetInnerRML(m_xrStatus.c_str());
+        // Clock
+        if (auto* el = m_doc->GetElementById("hud-clock")) {
+            std::time_t t = std::time(nullptr);
+            char buf[32];
+            std::strftime(buf, sizeof(buf), "%H:%M:%S", std::localtime(&t));
+            el->SetInnerRML(buf);
         }
+        // Battery & Temp
+        auto* powerSvc = hal::DeviceManager::get().getPowerService();
+        if (powerSvc) {
+            if (auto* el = m_doc->GetElementById("hud-battery")) {
+                char buf[32];
+                snprintf(buf, sizeof(buf), "%d%%", powerSvc->getBatteryPercentage());
+                el->SetInnerRML(buf);
+            }
+            if (auto* el = m_doc->GetElementById("hud-temp")) {
+                char buf[32];
+                snprintf(buf, sizeof(buf), "%d°C", static_cast<int>(powerSvc->getCpuTemperature()));
+                el->SetInnerRML(buf);
+            }
+        }
+        // FPS
         if (auto* el = m_doc->GetElementById("fps-counter")) {
             char buf[32];
-            std::snprintf(buf, sizeof(buf), "%.1f", stats.fps);
+            snprintf(buf, sizeof(buf), "%.1f", stats.fps);
             el->SetInnerRML(buf);
         }
-        if (auto* el = m_doc->GetElementById("frame-time")) {
-            char buf[32];
-            std::snprintf(buf, sizeof(buf), "%.2f ms", stats.frameMs);
-            el->SetInnerRML(buf);
+        // AI State
+        if (auto* el = m_doc->GetElementById("hud-ai-status")) {
+            std::string aiStateStr = "UNI AI: " + ai::to_string(ai::AIService::get().getState());
+            el->SetInnerRML(aiStateStr.c_str());
+        }
+        // Backward compatibility elements
+        if (auto* el = m_doc->GetElementById("xr-status")) {
+            el->SetInnerRML(m_xrStatus.c_str());
         }
         if (auto* el = m_doc->GetElementById("cam-status")) {
             el->SetInnerRML(camera.statusString().c_str());
         }
         if (auto* el = m_doc->GetElementById("cam-frames")) {
             char buf[32];
-            std::snprintf(buf, sizeof(buf), "%u", camera.frameCount());
+            snprintf(buf, sizeof(buf), "%u", camera.frameCount());
             el->SetInnerRML(buf);
         }
     }
 
-    // Hardware debug text overlay (always visible via bgfx text layer)
+    // Hardware debug text overlay (bgfx text layer)
     bgfx::dbgTextClear();
     bgfx::dbgTextPrintf(1, 1, 0x0f, "[AQUESA XROS HARDWARE DEBUGGER]");
     bgfx::dbgTextPrintf(1, 2, 0x0e, "Camera: %s", camera.statusString().c_str());

@@ -30,7 +30,7 @@ echo ""
 
 # Run live-build configuration
 echo "[1/3] Configuring live-build..."
-lb config
+sudo lb config
 
 # Build XROS Shell
 echo "[2/3] Compiling XROS Shell natively..."

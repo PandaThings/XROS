@@ -7,6 +7,13 @@
 #include "xros/hal/diagnostics.hpp"
 #include "xros/hal/logger.hpp"
 #include "xros/services/services.hpp"
+#include "xros/runtime/app_lifecycle_manager.hpp"
+#include "xros/runtime/spatial_compositor.hpp"
+#include "xros/ai/ai_service.hpp"
+#include "xros/ai/action_engine.hpp"
+#include "clock/clock_app.hpp"
+#include "monitor/monitor_app.hpp"
+#include "settings/settings_app.hpp"
 
 namespace xros {
 
@@ -35,7 +42,7 @@ bool XROSShell::initSubsystems() {
         return false;
     }
 
-    // 2. Register & Start XROS System Services (Phase 2)
+    // 2. Register & Start XROS System Services (Phase 2 & Phase 4 UNI AI)
     services::SystemStateManager::get().setState(services::SystemState::Initializing, "Booting Services");
     auto& svcMgr = services::ServiceManager::get();
     svcMgr.registerService(std::shared_ptr<services::IService>(&services::SettingsManager::get(), [](services::IService*){}));
@@ -43,11 +50,30 @@ bool XROSShell::initSubsystems() {
     svcMgr.registerService(std::shared_ptr<services::IService>(&services::NotificationManager::get(), [](services::IService*){}));
     svcMgr.registerService(std::shared_ptr<services::IService>(&services::ResourceManager::get(), [](services::IService*){}));
     svcMgr.registerService(std::shared_ptr<services::IService>(&services::IdentityManager::get(), [](services::IService*){}));
+    svcMgr.registerService(std::shared_ptr<services::IService>(&ai::AIService::get(), [](services::IService*){}));
     svcMgr.startAllServices();
 
-    // Log System Ready State
-    services::SystemStateManager::get().setState(services::SystemState::Ready, "Services Active");
-    services::NotificationManager::get().pushNotification("XROS Kernel", "System Boot Complete", "XROS Platform Foundation & Services Online", services::NotificationPriority::Normal);
+    // 3. Register & Launch XROS SDK Applications (Phase 3)
+    runtime::SpatialCompositor::get().initialize();
+    auto& appRuntime = runtime::AppLifecycleManager::get();
+    auto clockApp = std::make_shared<apps::ClockApp>();
+    auto monitorApp = std::make_shared<apps::SystemMonitorApp>();
+    auto settingsApp = std::make_shared<apps::SettingsApp>();
+
+    appRuntime.registerApp(clockApp);
+    appRuntime.registerApp(monitorApp);
+    appRuntime.registerApp(settingsApp);
+
+    appRuntime.launchApp("com.aquesa.clock");
+    appRuntime.launchApp("com.aquesa.systemmonitor");
+    appRuntime.launchApp("com.aquesa.settings");
+
+    runtime::SpatialCompositor::get().createWindow("com.aquesa.clock", 1.0f, 0.75f);
+    runtime::SpatialCompositor::get().createWindow("com.aquesa.systemmonitor", 1.2f, 0.8f);
+
+    // Log System Active State
+    services::SystemStateManager::get().setState(services::SystemState::Active, "Runtime & Apps Live");
+    services::NotificationManager::get().pushNotification("XROS Kernel", "System Ready", "Phase 3 SDK Applications & Spatial Compositor Online", services::NotificationPriority::Normal);
 
     // Print HAL diagnostics report to logger
     hal::Logger::get().info("XROSShell", "HAL & Services online. Diagnostic Report:\n" +
@@ -97,6 +123,22 @@ void XROSShell::onInput(const InputEvent& ev) {
         m_running = false;
     } else if (ev.action == Action::ToggleDiagnostics && ev.value > 0.5f) {
         m_ui.toggleDiagnostics();
+    } else if (ev.action == Action::LaunchSettings && ev.value > 0.5f) {
+        ai::ActionIntent intent{ai::ActionType::LaunchApp, "com.aquesa.settings", ""};
+        auto result = ai::ActionEngine::get().execute(intent, "com.aquesa.shell");
+        m_ui.setVoiceCaption("Open settings", result.resultData);
+    } else if (ev.action == Action::QueryBattery && ev.value > 0.5f) {
+        ai::ActionIntent intent{ai::ActionType::QuerySystemResource, "battery", ""};
+        auto result = ai::ActionEngine::get().execute(intent, "com.aquesa.shell");
+        m_ui.setVoiceCaption("What is my battery level?", result.resultData);
+    } else if (ev.action == Action::QueryTime && ev.value > 0.5f) {
+        ai::ActionIntent intent{ai::ActionType::QuerySystemResource, "time", ""};
+        auto result = ai::ActionEngine::get().execute(intent, "com.aquesa.shell");
+        m_ui.setVoiceCaption("What time is it?", result.resultData);
+    } else if (ev.action == Action::VoiceCommand && ev.value > 0.5f) {
+        ai::ActionIntent intent{ai::ActionType::QueryHardwareStatus, "", ""};
+        auto result = ai::ActionEngine::get().execute(intent, "com.aquesa.shell");
+        m_ui.setVoiceCaption("Hey UNI, check system stats", result.resultData);
     }
 }
 
@@ -128,8 +170,9 @@ void XROSShell::mainLoop() {
             m_running = false;
         }
 
-        // Update Systems
+        // Update Systems & SDK Apps
         m_scene.update(dt);
+        runtime::AppLifecycleManager::get().updateAllApps(dt);
         
         // Feed status to UI
         m_ui.updateStatus(m_xr, m_render.stats(), m_camera);

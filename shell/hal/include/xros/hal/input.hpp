@@ -13,6 +13,10 @@ enum class InputAction {
     NavigateRight,
     Select,
     Back,
+    VoiceCommand,
+    LaunchSettings,
+    QueryBattery,
+    QueryTime,
 };
 
 struct InputEvent {

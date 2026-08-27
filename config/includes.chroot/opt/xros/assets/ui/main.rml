@@ -1,31 +1,41 @@
 <rml>
 <head>
-    <title>XROS Home</title>
+    <title>Aquesa XROS Consumer HUD</title>
     <link type="text/rcss" href="main.rcss"/>
 </head>
 <body class="window">
-    <div id="status-panel">
-        <div class="logo">Aquesa XROS</div>
-        <div class="status-item">
-            <span class="label">XR Mode:</span>
-            <span id="xr-status" class="value">Initializing...</span>
+    <!-- Top System HUD Bar -->
+    <div id="top-bar">
+        <div class="brand">AQUESA XROS</div>
+        
+        <div class="hud-center">
+            <span id="hud-clock" class="clock-display">00:00:00</span>
+            <span id="hud-ai-status" class="ai-pill">UNI AI: IDLE</span>
         </div>
-        <div class="status-item">
-            <span class="label">FPS:</span>
-            <span id="fps-counter" class="value">0.0</span>
+        
+        <div class="hud-right">
+            <span class="stat-badge">🔋 <span id="hud-battery">100%</span></span>
+            <span class="stat-badge">🌡️ <span id="hud-temp">45°C</span></span>
+            <span class="stat-badge">⚡ <span id="fps-counter">0.0</span> FPS</span>
         </div>
-        <div class="status-item">
-            <span class="label">Frame Time:</span>
-            <span id="frame-time" class="value">0.0 ms</span>
+    </div>
+
+    <!-- Bottom UNI AI Command & Voice Caption Dock -->
+    <div id="ai-dock">
+        <div class="dock-header">
+            <span class="dock-title">UNI AI ASSISTANT</span>
+            <span id="voice-indicator" class="voice-badge">🎙️ LISTENING</span>
         </div>
-        <div class="status-item">
-            <span class="label">Camera:</span>
-            <span id="cam-status" class="value">Detecting...</span>
-        </div>
-        <div class="status-item">
-            <span class="label">Cam Frames:</span>
-            <span id="cam-frames" class="value">0</span>
-        </div>
+        <div id="ai-prompt-text" class="dock-text">🎙️ Hearing: "Waiting for voice input..." (Press 'O' for Settings, 'B' for Battery, 'T' for Time, 'V' to test Voice)</div>
+        <div id="ai-caption-text" class="dock-caption">⚡ Action Executed: UNI AI Platform Ready</div>
+    </div>
+
+    <!-- Hidden elements for backward compatibility in UIManager -->
+    <div style="display: none;">
+        <span id="xr-status"></span>
+        <span id="frame-time"></span>
+        <span id="cam-status"></span>
+        <span id="cam-frames"></span>
     </div>
 </body>
 </rml>

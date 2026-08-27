@@ -27,6 +27,9 @@ public:
     void toggleDiagnostics();
     bool diagnosticsVisible() const { return m_showDiagnostics; }
 
+    // Live AI Voice Caption and Action display
+    void setVoiceCaption(const std::string& heardText, const std::string& actionResult = "");
+
     // Call each frame to render UI overlay.
     void render(uint32_t width, uint32_t height);
 
