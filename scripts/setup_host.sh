@@ -21,7 +21,11 @@ echo "[2/3] Installing build dependencies..."
 sudo apt-get install -y \
     live-build \
     qemu-system-x86 \
-    qemu-utils
+    qemu-utils \
+    qemu-user-static \
+    binfmt-support \
+    gcc-aarch64-linux-gnu \
+    g++-aarch64-linux-gnu
 
 # Verify installations
 echo ""

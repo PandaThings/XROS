@@ -66,7 +66,7 @@ DiagnosticReport DiagnosticManager::generateReport() {
     }
 
     if (auto* audio = dm.getAudioService()) {
-        checkService("AudioService", true, "Volume: " + std::to_string(static_cast<int>(audio->getMasterVolume() * 100)) + "%");
+        checkService("AudioService", true, audio->getAudioDiagnosticString());
     } else {
         checkService("AudioService", false, "Service Null");
     }

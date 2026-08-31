@@ -145,6 +145,17 @@ void UIManager::updateStatus(const XRSession& xr, const RenderStats& stats, cons
             std::string aiStateStr = "UNI AI: " + ai::to_string(ai::AIService::get().getState());
             el->SetInnerRML(aiStateStr.c_str());
         }
+        // Audio / Mic Level Indicator
+        auto* audioSvc = hal::DeviceManager::get().getAudioService();
+        if (audioSvc) {
+            if (auto* el = m_doc->GetElementById("voice-indicator")) {
+                int levelPct = static_cast<int>(audioSvc->getMicAudioLevel() * 100.0f * 4.0f);
+                if (levelPct > 100) levelPct = 100;
+                char buf[64];
+                snprintf(buf, sizeof(buf), "🎙️ MIC: %d%%", levelPct);
+                el->SetInnerRML(buf);
+            }
+        }
         // Backward compatibility elements
         if (auto* el = m_doc->GetElementById("xr-status")) {
             el->SetInnerRML(m_xrStatus.c_str());
@@ -164,6 +175,9 @@ void UIManager::updateStatus(const XRSession& xr, const RenderStats& stats, cons
     bgfx::dbgTextPrintf(1, 1, 0x0f, "[AQUESA XROS HARDWARE DEBUGGER]");
     bgfx::dbgTextPrintf(1, 2, 0x0e, "Camera: %s", camera.statusString().c_str());
     bgfx::dbgTextPrintf(1, 3, 0x0a, "Camera Dequeues: %u frames", camera.frameCount());
+    if (auto* audioSvc = hal::DeviceManager::get().getAudioService()) {
+        bgfx::dbgTextPrintf(1, 4, 0x0b, "Audio Subsystem: %s", audioSvc->getAudioDiagnosticString().c_str());
+    }
 }
 
 void UIManager::render(uint32_t width, uint32_t height) {

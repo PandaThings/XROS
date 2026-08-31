@@ -1,0 +1,134 @@
+<rml>
+<head>
+    <title>Welcome to XROS</title>
+    <link type="text/rcss" href="oobe.rcss"/>
+</head>
+<body>
+<div id="oobe-overlay">
+    <div id="oobe-card">
+
+        <!-- ─── Progress dots ─── -->
+        <div id="oobe-progress">
+            <div class="dot active" id="dot-0"></div>
+            <div class="dot"        id="dot-1"></div>
+            <div class="dot"        id="dot-2"></div>
+            <div class="dot"        id="dot-3"></div>
+            <div class="dot"        id="dot-4"></div>
+            <div class="dot"        id="dot-5"></div>
+        </div>
+
+        <!-- ─── PAGE 0: Welcome ─── -->
+        <div class="oobe-page active" id="page-0">
+            <div id="xros-logo">⬡</div>
+            <h1 id="oobe-title">Welcome to XROS</h1>
+            <p  id="oobe-subtitle">Aquesa Spatial Operating System<br/>Powered by UNI AI</p>
+            <p  class="oobe-body">
+                XROS brings an intelligent spatial operating environment<br/>
+                to your wearable device. Let's get you set up.
+            </p>
+            <button class="oobe-btn primary" onclick="xros:oobe:next">Get Started →</button>
+        </div>
+
+        <!-- ─── PAGE 1: Language ─── -->
+        <div class="oobe-page" id="page-1">
+            <h1 id="oobe-title">Language &amp; Region</h1>
+            <p  class="oobe-body">Choose your preferred language.</p>
+            <div class="oobe-option-list">
+                <button class="oobe-option selected" onclick="xros:oobe:set:oobe.language:en-US">🇺🇸  English (US)</button>
+                <button class="oobe-option"           onclick="xros:oobe:set:oobe.language:en-GB">🇬🇧  English (UK)</button>
+                <button class="oobe-option"           onclick="xros:oobe:set:oobe.language:fr-FR">🇫🇷  Français</button>
+                <button class="oobe-option"           onclick="xros:oobe:set:oobe.language:de-DE">🇩🇪  Deutsch</button>
+                <button class="oobe-option"           onclick="xros:oobe:set:oobe.language:ja-JP">🇯🇵  日本語</button>
+                <button class="oobe-option"           onclick="xros:oobe:set:oobe.language:hi-IN">🇮🇳  हिन्दी</button>
+            </div>
+            <div class="oobe-nav-row">
+                <button class="oobe-btn secondary" onclick="xros:oobe:prev">← Back</button>
+                <button class="oobe-btn primary"   onclick="xros:oobe:next">Continue →</button>
+            </div>
+        </div>
+
+        <!-- ─── PAGE 2: Network ─── -->
+        <div class="oobe-page" id="page-2">
+            <h1 id="oobe-title">Network Setup</h1>
+            <p  class="oobe-body">Connect to a Wi-Fi network for UNI AI cloud features.</p>
+            <div class="wifi-icon">📡</div>
+            <div class="oobe-option-list">
+                <button class="oobe-option" onclick="xros:oobe:set:oobe.network:scan">🔍  Scan for networks...</button>
+                <button class="oobe-option" onclick="xros:oobe:set:oobe.network:skip">⏭  Skip for now</button>
+            </div>
+            <p class="oobe-hint">You can configure Wi-Fi later in Settings → Network.</p>
+            <div class="oobe-nav-row">
+                <button class="oobe-btn secondary" onclick="xros:oobe:prev">← Back</button>
+                <button class="oobe-btn primary"   onclick="xros:oobe:next">Continue →</button>
+            </div>
+        </div>
+
+        <!-- ─── PAGE 3: Privacy ─── -->
+        <div class="oobe-page" id="page-3">
+            <h1 id="oobe-title">Privacy &amp; Permissions</h1>
+            <p  class="oobe-body">XROS requires camera and microphone access for spatial features.</p>
+            <div class="permission-row">
+                <span class="perm-icon">📷</span>
+                <div class="perm-info">
+                    <strong>Camera</strong>
+                    <span>Used for passthrough, vision AI, and spatial anchoring.</span>
+                </div>
+                <button class="toggle-btn active" id="perm-camera" onclick="xros:oobe:set:oobe.perm.camera:true">ON</button>
+            </div>
+            <div class="permission-row">
+                <span class="perm-icon">🎙️</span>
+                <div class="perm-info">
+                    <strong>Microphone</strong>
+                    <span>Used for UNI AI voice commands and ambient audio sensing.</span>
+                </div>
+                <button class="toggle-btn active" id="perm-mic" onclick="xros:oobe:set:oobe.perm.microphone:true">ON</button>
+            </div>
+            <p class="oobe-hint">You can change these at any time in Settings → Privacy.</p>
+            <div class="oobe-nav-row">
+                <button class="oobe-btn secondary" onclick="xros:oobe:prev">← Back</button>
+                <button class="oobe-btn primary"   onclick="xros:oobe:next">Continue →</button>
+            </div>
+        </div>
+
+        <!-- ─── PAGE 4: AI Preferences ─── -->
+        <div class="oobe-page" id="page-4">
+            <h1 id="oobe-title">UNI AI Preferences</h1>
+            <p  class="oobe-body">Configure your Aquesa UNI AI assistant.</p>
+            <div class="permission-row">
+                <span class="perm-icon">🤖</span>
+                <div class="perm-info">
+                    <strong>UNI AI Assistant</strong>
+                    <span>Enables voice commands, context intelligence, and actions.</span>
+                </div>
+                <button class="toggle-btn active" id="ai-toggle" onclick="xros:oobe:set:oobe.ai.enabled:true">ON</button>
+            </div>
+            <div class="permission-row">
+                <span class="perm-icon">📊</span>
+                <div class="perm-info">
+                    <strong>Diagnostics &amp; Crash Reports</strong>
+                    <span>Anonymously send crash reports to help improve XROS. No personal data is collected.</span>
+                </div>
+                <button class="toggle-btn" id="telemetry-toggle" onclick="xros:oobe:set:oobe.telemetry:false">OFF</button>
+            </div>
+            <div class="oobe-nav-row">
+                <button class="oobe-btn secondary" onclick="xros:oobe:prev">← Back</button>
+                <button class="oobe-btn primary"   onclick="xros:oobe:next">Finish →</button>
+            </div>
+        </div>
+
+        <!-- ─── PAGE 5: Done ─── -->
+        <div class="oobe-page" id="page-5">
+            <div id="xros-logo">✓</div>
+            <h1 id="oobe-title">You're All Set!</h1>
+            <p  id="oobe-subtitle">Welcome to Aquesa XROS</p>
+            <p  class="oobe-body">
+                Your device is configured and ready.<br/>
+                Say <em>"Hey UNI"</em> to get started.
+            </p>
+            <button class="oobe-btn primary" onclick="xros:oobe:complete">Enter XROS →</button>
+        </div>
+
+    </div>
+</div>
+</body>
+</rml>

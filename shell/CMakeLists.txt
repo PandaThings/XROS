@@ -13,11 +13,28 @@ endif()
 
 message(STATUS "XROS Shell — Build type: ${CMAKE_BUILD_TYPE}")
 
-# ─── Find host packages ──────────────────────────────────────────────────────
-find_package(SDL2 REQUIRED)
-find_package(OpenXR REQUIRED)
-find_package(Freetype REQUIRED)
-find_package(glm REQUIRED)
+# ─── Find host/target packages ───────────────────────────────────────────────
+find_package(PkgConfig QUIET)
+
+find_package(SDL2 QUIET)
+if(NOT SDL2_FOUND AND PKG_CONFIG_FOUND)
+    pkg_check_modules(SDL2 QUIET sdl2)
+endif()
+
+find_package(OpenXR QUIET)
+if(NOT OpenXR_FOUND AND PKG_CONFIG_FOUND)
+    pkg_check_modules(OpenXR QUIET openxr)
+endif()
+
+find_package(Freetype QUIET)
+if(NOT Freetype_FOUND AND PKG_CONFIG_FOUND)
+    pkg_check_modules(Freetype QUIET freetype2)
+endif()
+
+find_package(glm QUIET)
+if(NOT glm_FOUND AND PKG_CONFIG_FOUND)
+    pkg_check_modules(glm QUIET glm)
+endif()
 
 # ─── bgfx (via bgfx.cmake) ───────────────────────────────────────────────────
 set(BGFX_BUILD_TOOLS       ON  CACHE BOOL "" FORCE)
@@ -169,6 +186,7 @@ set(XROS_SOURCES
     src/scene/grid_floor.cpp
     src/scene/spatial_panel.cpp
     src/ui/ui_manager.cpp
+    src/ui/oobe_manager.cpp
     src/ui/rmlui_render_interface.cpp
     src/ui/rmlui_system_interface.cpp
     src/input/input_manager.cpp
@@ -180,10 +198,12 @@ add_dependencies(xros-shell xros_shaders)
 
 target_include_directories(xros-shell PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/ai/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/runtime/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/sdk/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/services/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/hal/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/apps"
     "${CMAKE_BINARY_DIR}/generated"
     "${CMAKE_BINARY_DIR}/generated/shaders"
@@ -198,6 +218,23 @@ else()
     target_include_directories(xros-shell PRIVATE ${SDL2_INCLUDE_DIRS})
 endif()
 
+# OpenXR: handle both imported target and PkgConfig/direct library
+if(TARGET OpenXR::openxr_loader)
+    set(OPENXR_TARGET OpenXR::openxr_loader)
+elseif(OpenXR_FOUND AND OpenXR_LIBRARIES)
+    set(OPENXR_TARGET ${OpenXR_LIBRARIES})
+else()
+    set(OPENXR_TARGET "")
+endif()
+
+# glm: handle both imported target and PkgConfig
+if(TARGET glm::glm)
+    set(GLM_TARGET glm::glm)
+else()
+    set(GLM_TARGET ${glm_LIBRARIES})
+    target_include_directories(xros-shell PRIVATE ${glm_INCLUDE_DIRS})
+endif()
+
 target_link_libraries(xros-shell
     xros-ai
     xros-runtime
@@ -207,10 +244,10 @@ target_link_libraries(xros-shell
     bx
     bimg
     RmlCore
-    OpenXR::openxr_loader
+    ${OPENXR_TARGET}
     ${SDL2_TARGET}
     ${FREETYPE_LIBRARIES}
-    glm::glm
+    ${GLM_TARGET}
     pthread
     dl
 )
@@ -231,6 +268,13 @@ target_compile_options(xros-shell PRIVATE
 
 # ─── Install ─────────────────────────────────────────────────────────────────
 install(TARGETS xros-shell DESTINATION /opt/xros/shell)
+install(DIRECTORY assets/ DESTINATION /opt/xros/assets)
+
+# ─── xrpkg CLI tool ──────────────────────────────────────────────────────────
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../tools/xrpkg"
+                 "${CMAKE_BINARY_DIR}/tools/xrpkg"
+                 EXCLUDE_FROM_ALL)
 
 message(STATUS "XROS Shell configuration complete.")
 message(STATUS "  Run: cmake --build . --parallel to compile.")
+message(STATUS "  xrpkg packaging tool: cmake --build . --target xrpkg")

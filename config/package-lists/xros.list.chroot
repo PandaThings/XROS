@@ -30,6 +30,12 @@ libturbojpeg0
 python3
 python3-tk
 
+# Audio & Voice TTS Assistant
+speech-dispatcher
+espeak-ng
+alsa-utils
+pulseaudio-utils
+
 # System utilities
 sudo
 nano

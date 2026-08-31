@@ -127,18 +127,30 @@ void XROSShell::onInput(const InputEvent& ev) {
         ai::ActionIntent intent{ai::ActionType::LaunchApp, "com.aquesa.settings", ""};
         auto result = ai::ActionEngine::get().execute(intent, "com.aquesa.shell");
         m_ui.setVoiceCaption("Open settings", result.resultData);
+        if (auto* audioSvc = hal::DeviceManager::get().getAudioService()) {
+            audioSvc->speakText(result.resultData);
+        }
     } else if (ev.action == Action::QueryBattery && ev.value > 0.5f) {
         ai::ActionIntent intent{ai::ActionType::QuerySystemResource, "battery", ""};
         auto result = ai::ActionEngine::get().execute(intent, "com.aquesa.shell");
         m_ui.setVoiceCaption("What is my battery level?", result.resultData);
+        if (auto* audioSvc = hal::DeviceManager::get().getAudioService()) {
+            audioSvc->speakText(result.resultData);
+        }
     } else if (ev.action == Action::QueryTime && ev.value > 0.5f) {
         ai::ActionIntent intent{ai::ActionType::QuerySystemResource, "time", ""};
         auto result = ai::ActionEngine::get().execute(intent, "com.aquesa.shell");
         m_ui.setVoiceCaption("What time is it?", result.resultData);
+        if (auto* audioSvc = hal::DeviceManager::get().getAudioService()) {
+            audioSvc->speakText(result.resultData);
+        }
     } else if (ev.action == Action::VoiceCommand && ev.value > 0.5f) {
         ai::ActionIntent intent{ai::ActionType::QueryHardwareStatus, "", ""};
         auto result = ai::ActionEngine::get().execute(intent, "com.aquesa.shell");
         m_ui.setVoiceCaption("Hey UNI, check system stats", result.resultData);
+        if (auto* audioSvc = hal::DeviceManager::get().getAudioService()) {
+            audioSvc->speakText(result.resultData);
+        }
     }
 }
 
@@ -173,6 +185,36 @@ void XROSShell::mainLoop() {
         // Update Systems & SDK Apps
         m_scene.update(dt);
         runtime::AppLifecycleManager::get().updateAllApps(dt);
+
+        // Poll Live Microphone Audio & Voice STT Input
+        if (auto* audioSvc = hal::DeviceManager::get().getAudioService()) {
+            std::string spokenText;
+            if (audioSvc->pollVoiceText(spokenText)) {
+                m_ui.setVoiceCaption(spokenText, "UNI AI Thinking...");
+
+                ai::AIRequest req;
+                req.requestId = "voice_" + std::to_string(nowMs);
+                req.input.hasText = true;
+                req.input.text = spokenText;
+                req.requiredCapabilities = {ai::AICapability::LocalCommand};
+
+                ai::AIService::get().ask(req, [this, spokenText, audioSvc](const ai::AIResponse& resp) {
+                    std::string actionSummary = resp.responseText;
+                    if (!resp.actions.empty()) {
+                        for (const auto& act : resp.actions) {
+                            auto res = ai::ActionEngine::get().execute(act, "com.aquesa.shell");
+                            if (res.success) {
+                                actionSummary = res.resultData;
+                            }
+                        }
+                    }
+                    m_ui.setVoiceCaption(spokenText, actionSummary);
+                    if (!actionSummary.empty()) {
+                        audioSvc->speakText(actionSummary);
+                    }
+                });
+            }
+        }
         
         // Feed status to UI
         m_ui.updateStatus(m_xr, m_render.stats(), m_camera);

@@ -85,6 +85,13 @@ public:
     void shutdown() override {}
     void setMasterVolume(float volume) override { m_volume = volume; }
     float getMasterVolume() const override { return m_volume; }
+    bool startMicrophoneCapture() override { return true; }
+    void stopMicrophoneCapture() override {}
+    bool isMicrophoneActive() const override { return false; }
+    bool pollVoiceText(std::string& /*outText*/) override { return false; }
+    float getMicAudioLevel() const override { return 0.0f; }
+    void speakText(const std::string& /*text*/) override {}
+    std::string getAudioDiagnosticString() const override { return "Mock Audio (Volume: 80%)"; }
 private:
     float m_volume = 0.8f;
 };

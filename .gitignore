@@ -43,3 +43,14 @@ config/source
 # Log & temp files
 *.log
 tmp/
+
+# Build output directories — never commit compiled artifacts
+shell/build/
+shell/build_arm64/
+build/
+*.o
+*.a
+*.so
+*.so.*
+*.gch
+*.pch
